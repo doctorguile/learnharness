@@ -418,6 +418,9 @@ Reproduce the session's current plan tree verbatim from the structure below — 
 
 ${planSection}
 
+## Evidence ledger
+Facts the session grounded, each with its evidence: the command and the output line that matters, or the source it was cited from. Then every claim the agent flagged as uncertain and has not yet resolved. Write "None." when there are none — these entries are what keeps a correction or an open doubt alive after the cut.
+
 ## The current moment
 What is happening RIGHT NOW at the cut: any question or problem awaiting the learner's answer, any commitment the agent has made that a later turn must honor, and the immediate next step.
 

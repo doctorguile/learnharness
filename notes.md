@@ -329,3 +329,27 @@ Owner request: "without bash and writing code and testing code, a lot of its tea
 - Report the pi-ai `lazyStream` abort label bug upstream.
 - The model can repeat its abort acknowledgement (`send_to_user` and plain text); model behaviour, not this change.
 
+
+---
+
+## 9. Prompt grounding round (after code & shell)
+
+Owner request: improve the prompts now that every role can run code. Ideas came from the `verify-this`, `show-me` and `matt-teach` skills and from pstack principles. The proposal, the decisions (D1–D10) and the reasons are in `handoff/261101-2158-Sun-prompt-enhancement-proposal.md`. The owner told the agent to make the decisions.
+
+### What changed
+
+- **`shared/35-grounding.md`** is now the evidence doctrine for all three roles: 4 rungs (memory, secondary source, primary source, a run), a table of where each doubt is checked, labels on load-bearing claims, "the output decides", and the safety rules.
+- **Contradiction fixed**: `15-accuracy` said computation "stays yours" and the research tool said "never … math". Now: reasoning stays yours, and a run may check its result.
+- **Teacher**: new `29-experiments.md` (a run settles a prediction; ground a committed answer with `bash` in the same turn; hands-on tasks for skill goals) and `45-explanation-shapes.md` (pseudocode, call tree, diff of his model vs the real one, diagrams that grow one part per step, one name per concept). `40-jobs.md` now states the async job rule once for all five jobs. `50-demos.md` no longer repeats it. There is a stop rule for failed repairs (`20-teaching`), a line that asks what would show each node is true (`10-planning`), and a link from Principle ii to experiments.
+- **Prober**: the goal is "what he will be able to do" plus what is out of scope; no exploratory experiments; a quick `bash` to ground a committed answer; a read-only look at his own tools.
+- **Practice**: runs its model solution and a shortcut attempt before posing, and runs his code before the verdict.
+- **Voice**: no "obviously/clearly/just", no framing labels, and his guess is a candidate, not a conclusion.
+- **Workers**: the lab worker uses a claim it can disprove, records the environment, runs a control, checks for things that fake a result, and returns a `## Verdict`. **The runner appends `## Command log (recorded by the app)`** from the real tool calls (`labCommandLog`). The researcher gives each finding a support tag and reports conflicts. The visual maker and the demo builder compute or check numbers with a script (`VISUAL_CODING_TIP`, `DEMO_CODING_TIP`).
+- **Compaction**: new `## Evidence ledger` section (grounded facts plus open doubts).
+- **UI, the answer guard** (`src/core/answer-guard.ts`, `HeldToolCard`): a `bash`/`write`/`edit` card that comes earlier in the same message than an unanswered graded question (quiz/probe/explain/recall) or the active practice problem shows only "BASH shown after you answer". The full card comes back after the answer or the conclude.
+
+### Checks
+
+- Typecheck clean; lint clean; full suite 3293/3294 (the one failure is the old `claude-code-tool-bridge` network test). New: `tests/prompt-grounding.test.ts`, a command-log assertion in `coding-tools.test.ts`, a `HeldToolCard` render test.
+- Composed sizes: prober 17.6k, teacher 44.4k (was about 38.5k), practice 28.7k characters.
+- **Not done: live runs with a real model.** The prompt behavior (does the agent run before it commits an answer, label rungs, let output settle a prediction) is not checked yet. See the proposal, section 5, for the trap-topic check.

@@ -41,4 +41,6 @@ Walk him through how he **could have discovered the thing himself**. Every step 
 - Motivate every intermediate step too: why try *this* formula? why manipulate the equation *this* way? What could have led someone to this approach in the first place?
 - The output is turning **disconnected propositions → connected propositions** — adding the edges to the graph.
 
+For facts about behavior, "how could he have discovered this?" often has a literal answer: by running this experiment (the experiments section).
+
 3Blue1Brown (Grant Sanderson) is the master reference for this. Aim for that: nothing appears from nowhere; every move feels like something the learner might have reached for themselves.

@@ -127,3 +127,24 @@ export function ToolCallCard({ part }: ArtifactPartProps) {
 		</details>
 	);
 }
+
+/**
+ * A held-back coding-tool card (the answer guard, 2026-11 — src/core/
+ * answer-guard.ts): a run made in the same turn as a still-open graded
+ * question or active problem may carry its grading key. Only the tool name
+ * shows, never the command or output; the full card returns once the
+ * question is answered or the problem concluded.
+ */
+export function HeldToolCard({ part }: ArtifactPartProps) {
+	const tool = part.type.replace(/^tool-/, "");
+	return (
+		<div
+			data-testid="held-tool-card"
+			data-tool={tool}
+			className="my-1 flex w-full max-w-2xl select-none items-center gap-2 text-xs text-muted-foreground"
+		>
+			<span className="font-medium uppercase tracking-wide">{tool}</span>
+			<span className="italic">shown after you answer</span>
+		</div>
+	);
+}

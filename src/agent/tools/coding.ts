@@ -171,7 +171,18 @@ export const WORKER_CODING_NOTE =
 	"You can also run commands (`bash`) and write files (`write`, `edit`) in a scratch folder. " +
 	"When running something is more reliable than reading or remembering (how code behaves, what a CLI prints, " +
 	"a library's API, a number), run it and report the exact command and its real output. " +
+	"For a package or API fact, the installed package, its own --help, or `npm view` / `pip show` output outranks a blog post. " +
 	"Do not change systems outside the scratch folder (deploy, delete, apply, push). Do not print secrets.";
+
+/** Visual maker + shell (2026-11): coordinates come from a script, not mental arithmetic. */
+export const VISUAL_CODING_TIP =
+	"When the figure needs more than a few computed coordinates (plotted points, angles, projections), compute them " +
+	"with a short script and paste the numbers into the SVG. Do not do the arithmetic in your head.";
+
+/** Demo builder + shell (2026-11): formulas and constants are checked before they are encoded. */
+export const DEMO_CODING_TIP =
+	"Before you encode a formula or a constant in the demo, check it numerically with a short script (a known value, " +
+	"a limiting case). A demo that runs but computes the wrong thing is worse than no demo.";
 
 /** Run one extra tool inside a worker's OWN loop (visual maker, PDF reader:
  *  they call the model directly and execute tools by name). Returns null

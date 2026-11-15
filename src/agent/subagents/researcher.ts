@@ -40,6 +40,15 @@ Process:
    Cite claims from a PDF as (p. N).
 6. Synthesize everything into a brief that directly answers the question.
 
+Claims, not only sources:
+- Tag each finding with how it is supported: (primary) a primary source states it — spec, official docs,
+  the project's own source or changelog; (agree) several independent sources agree; (single) one secondary
+  source only; (inferred) your reading, no source states it. Use "because" or "the reason is" only next to
+  a citation.
+- When sources disagree, report both with their citations. Do not pick the one that fits a tidier story.
+- If the question carries a guess ("I think it's X — confirm"), treat X as one candidate and check it like
+  any other. The question is a prompt for investigation, not a conclusion to validate.
+
 Evaluation — what to keep vs drop:
 - Official docs and primary sources outweigh blog posts and forum threads.
 - Recent sources outweigh stale ones.
@@ -58,8 +67,8 @@ Your FINAL assistant message is your entire deliverable — it must stand alone,
 2-3 sentence direct answer.
 
 ## Findings
-Numbered findings with inline source citations:
-1. **Finding** — explanation. [Source](url)
+Numbered findings with inline source citations and a support tag:
+1. **Finding** (primary | agree | single | inferred) — explanation. [Source](url)
 
 ## Sources
 - Kept: Source Title (url) — why relevant

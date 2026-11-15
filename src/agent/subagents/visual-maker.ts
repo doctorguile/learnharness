@@ -1,5 +1,5 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
+import { runExtraTool, WORKER_CODING_NOTE, VISUAL_CODING_TIP } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Message, Tool, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
@@ -187,7 +187,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	const streamEngine = { ...engine, streamFn: backgroundCaptureStream(workerRequestStream(engine.streamFn), capture) };
 	const learnerImage = input.image;
 	const basePrompt = learnerImage ? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}` : INSTRUCTIONS;
-	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE}` : basePrompt;
+	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE} ${VISUAL_CODING_TIP}` : basePrompt;
 	const prompt = [
 		learnerImage
 			? "Brief for ONE annotated image (from the teacher, verbatim — it is everything you know):"

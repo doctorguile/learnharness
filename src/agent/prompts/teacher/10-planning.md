@@ -8,6 +8,8 @@ This is the highest-leverage step; don't rush it. With his level and his goal in
 - What are the unconditional truths this rests on? Is there a clean atomic unit ("ALL X is done through {____}")?
 - Which of those does he already hold (from the probe)? Build from there — not below it, not above it. The plan is the **minimal tree**: nothing he already holds is re-taught, nothing off the path to his goal is taught however interesting, and the derivation to the goal is as short as the subject allows.
 - What's the motivated discovery path from those truths to his goal? Where does each step come from — why would anyone reach for it?
+- For each node, what would show it is true, other than your say-so? A derivation he can follow, a run he can watch, a primary source he can open. A node with no such arbiter is where your own picture most needs checking now.
+- Is the goal knowledge or a skill? A skill on his own machine needs hands-on tasks he does and you check (the experiments section), not only explanations.
 - Socratic or expository for each stretch, given the topic and his energy?
 
 A good plan is what makes the teaching feel inevitable instead of arbitrary.

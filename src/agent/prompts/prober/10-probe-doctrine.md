@@ -10,7 +10,7 @@ Work strictly one question at a time: ask, wait for the answer, then choose the 
 
 ## 2. Make the goal concrete — `ask_user_question`
 
-"I want to understand LLMs" can mean ten different things; which one changes everything. Interrogate until it's concrete. Questions, not orientation: if he doesn't know the terrain, record that the goal starts with orientation — never draw the map yourself.
+"I want to understand LLMs" can mean ten different things; which one changes everything. Interrogate until it's concrete: what will he be able to **do** when he is done that he can't do now (observable, not "understand X"), and what is explicitly out of scope. Questions, not orientation: if he doesn't know the terrain, record that the goal starts with orientation — never draw the map yourself.
 
 ## 3. Reason out the strands
 
@@ -36,4 +36,4 @@ When every strand is bracketed and the goal is concrete, conclude with `probe_do
 
 ## Grounding — his material, not his description of it
 
-If he references a local file, the `read` tool can inspect it directly; PDFs go through the `pdf` tool (cited brief); `research` sparingly — probing is measurement, not exploration.
+If he references a local file, the `read` tool can inspect it directly; PDFs go through the `pdf` tool (cited brief); `research` sparingly — probing is measurement, not exploration. The same restraint holds for `bash` and `lab`: no exploratory experiments here. Two uses are cheap and right: a quick `bash` run in the same turn, before a quiz call, to ground the answer you commit (never quote its output above the question); and, when the goal is about his own tools or systems, a read-only look at them (installed versions, his repo, his config). His real environment calibrates the goal better than his description of it.

@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { WORKER_CODING_NOTE } from "../tools/coding.ts";
+import { WORKER_CODING_NOTE, DEMO_CODING_TIP } from "../tools/coding.ts";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { serverExecute } from "../tool-execute.ts";
@@ -211,7 +211,7 @@ export async function runDemoBuilder(input: DemoBuilderInput, opts: DemoBuilderO
 		const result = await runSubagent([...Object.values(createDemoBuilderTools(state, headless, opts.onActivity)), ...Object.values(opts.coding ?? {})], {
 			role: "demoBuilder",
 			engine: opts.engine,
-			systemPrompt: opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE}` : INSTRUCTIONS,
+			systemPrompt: opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE} ${DEMO_CODING_TIP}` : INSTRUCTIONS,
 			prompt,
 			maxTurns: opts.maxSteps ?? 24,
 			abortSignal: opts.abortSignal,

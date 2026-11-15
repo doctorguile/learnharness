@@ -16,10 +16,11 @@
 /** A prompt fragment: numeric order key + .md (e.g. 20-teaching.md). Nothing else loads. */
 export const FRAGMENT_RE = /^\d+-[\w.-]+\.md$/;
 
-/** Which agent's prompt directory to compose. */
-/** Practice (2026-10-04): composes ONLY its own directory — no shared
- *  teaching base, no shared fragments (the doctrine contradicts the
- *  teaching philosophy; its 00-base.md plays the base role). */
+/** Which agent's prompt directory to compose. Practice (2026-10-04):
+ *  its own directory plus an allowlisted shared appendix (voice, accuracy,
+ *  mental model, grounding, formatting — PRACTICE_SHARED_FRAGMENTS in
+ *  src/agent/prompt-segments.ts); never the teaching base, whose
+ *  philosophy its doctrine contradicts (its 00-base.md plays that role). */
 export type PromptAgent = "prober" | "teacher" | "practice";
 
 /** One segment of one agent's composed prompt. */
