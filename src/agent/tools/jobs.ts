@@ -144,7 +144,7 @@ const RESEARCH_DESCRIPTION =
 	"Dispatch a background web-research agent: fact verification, current data, or niche specifics you are not certain about. " +
 	"The call is ASYNC and fire-and-forget — it resolves immediately and your turn continues; the research brief arrives later " +
 	"as a new message and the lesson resumes from it. Cite the brief's sources when you use them. " +
-	"NEVER use it for things you know cold, internal reasoning, or math.";
+	"NEVER use it for things you know cold or to do your reasoning for you; to check a computed number or how code behaves, run it (bash / lab).";
 const DEMO_DESCRIPTION =
 	"Dispatch a background sub-agent that BUILDS and headlessly TESTS an interactive teaching instrument — a single-file HTML " +
 	"demo (parameter sweep, simulation, animation, sampling) rendered live in the lesson. Use it when the concept is DYNAMIC: " +
@@ -183,7 +183,8 @@ const LAB_DESCRIPTION =
 	"actually true: how code behaves, what a CLI prints, whether a claim holds. Use it for longer work — installs, builds, " +
 	"test runs, multi-step experiments — so the lesson is not blocked; for a quick check, run bash yourself. " +
 	"The call is ASYNC and fire-and-forget — it resolves immediately and your turn continues; the brief, with the exact " +
-	"commands and their real output, arrives later as a new message.";
+	"commands and their real output, arrives later as a new message and opens with a verdict (CONFIRMED / REFUTED / INCONCLUSIVE). " +
+	"Ask neutrally ('does X happen?'), not 'confirm X'. To ground a quiz or problem answer, use bash in the same turn instead: a lab brief is visible to the learner.";
 
 /**
  * Per-request job tool registry: each tool closes over the composition root's

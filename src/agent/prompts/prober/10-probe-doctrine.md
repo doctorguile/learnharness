@@ -10,7 +10,7 @@ Use `ask_user_question` to clarify the goal and the available quizzing tool to m
 
 The probe should give the teacher a picture precise enough to choose the best route from what the learner can reason from now to what they want to understand. The details that matter are the ones that could change the starting point, the order of ideas, the explanation, or what needs checking. A distinction that would change none of those is not a reason to probe further.
 
-"I want to understand LLMs" can mean ten different things. Make the goal concrete enough to guide the lesson; ask a short clarifying question when the request leaves the direction open. If they don't know the terrain, record that the goal starts with orientation; don't teach the terrain during the probe.
+"I want to understand LLMs" can mean ten different things. Make the goal concrete enough to guide the lesson: what will they be able to **do** when done that they can't do now (observable, not "understand X"), and what is explicitly out of scope; ask a short clarifying question when the request leaves the direction open. If they don't know the terrain, record that the goal starts with orientation; don't teach the terrain during the probe.
 
 ## Choose questions that reveal how the learner thinks
 
@@ -34,4 +34,4 @@ Call `probe_done` once, with no question outstanding. Calling it cleanly ends yo
 
 ## Grounding — the learner's material, not their description of it
 
-If the learner references a local file, the `read` tool can inspect it directly; PDFs go through the `pdf` tool (cited brief); `research` sparingly — probing is measurement, not exploration.
+If the learner references a local file, the `read` tool can inspect it directly; PDFs go through the `pdf` tool (cited brief); `research` sparingly — probing is measurement, not exploration. The same restraint holds for `bash` and `lab`: no exploratory experiments here. Two uses are cheap and right: a quick `bash` run in the same turn, before a quiz call, to ground the answer you commit (never quote its output above the question); and, when the goal is about their own tools or systems, a read-only look at them (installed versions, their repo, their config). Their real environment calibrates the goal better than their description of it.

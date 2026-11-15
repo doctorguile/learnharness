@@ -1,4 +1,4 @@
-import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
+import { runExtraTool, WORKER_CODING_NOTE, VISUAL_CODING_TIP } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import { createAppAgent } from "../app-agent.ts";
@@ -238,7 +238,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 		: learnerImage
 			? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}`
 			: INSTRUCTIONS;
-	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE}` : basePrompt;
+	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE} ${VISUAL_CODING_TIP}` : basePrompt;
 	const prompt = [
 		pdf
 			? "Brief for ONE annotated figure from the learner's PDF (from the teacher, verbatim — it is everything you know):"

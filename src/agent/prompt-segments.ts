@@ -40,7 +40,8 @@ export const SAVED_SESSION_EVIDENCE_SEGMENT = `shared/${SAVED_SESSION_EVIDENCE_F
  *  and MENTAL-MODEL chunks joined the formatting guide (owner rounds 13
  *  and the prompt-refinement round of 2026-10-07) — personality, the
  *  truth contract, and the thinking-fields doctrine are ONE law across
- *  every agent. The question/confidence/file mechanics stay out
+ *  every agent. The evidence doctrine (35-grounding, code & shell wave,
+ *  2026-11) joined them. The question/confidence/file mechanics stay out
  *  (practice has no such tools). */
 const PRACTICE_SHARED_FRAGMENTS = ["10-voice.md", "15-accuracy.md", "16-mental-model.md", "17-learning-evidence.md",
 	SAVED_SESSION_EVIDENCE_FILE, "35-grounding.md", "35-side-conversations.md", "40-formatting.md"];
@@ -86,7 +87,7 @@ export function listSourceSegments(agent: PromptAgent): Array<{ path: string; sh
 	}
 	const sharedDir = path.join(PROMPTS_DIR, "shared");
 	if (fs.existsSync(sharedDir)) {
-		// Practice shares selected doctrine, not the teaching mechanics.
+		// Practice shares selected doctrine (PRACTICE_SHARED_FRAGMENTS above), not the teaching mechanics.
 		const allow = agent === "practice" ? PRACTICE_SHARED_FRAGMENTS : null;
 		const sharedFragments = fs
 			.readdirSync(sharedDir)

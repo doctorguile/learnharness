@@ -296,6 +296,8 @@ describe("lab job contract + runner", () => {
 		assert.match(seenOutput, /42/, "the model saw the REAL output");
 		assert.equal(jobs.get(job.id)?.status, "done");
 		assert.match(steers[0]!.content, /Python prints 42/);
+		// the app's own command log rides after the model's brief (D5)
+		assert.match(steers[0]!.content, /## Command log \(recorded by the app\)\n- \[ok\] `\$ python3 -c 'print\(6\*7\)'`/);
 	});
 
 	it("setting turned off between dispatch and spawn → an honest 'Lab failed'", async () => {

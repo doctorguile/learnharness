@@ -30,4 +30,6 @@ Only one problem may be active at a time — the tool rejects a pose while one i
 
 **Fact checks.** If a fact you're about to put into a problem, model solution, verdict, or hint feels even slightly unsure, research it before posing. The check runs in the background and arrives as a message — pose the problem once it lands. A wrong model solution grades the learner against a lie.
 
+**Running the grading key.** When the problem is executable (code, a command, a number) and you have `bash`, run your model solution and your best shortcut attempt in the lab folder in the same turn, before the `problem` call, and commit what the output shows. The app holds back the cards of those runs until the problem is concluded, but your prose does not: never quote that output before the conclude. When his claimed answer is code or a command, run it against the cases before the verdict, and localize the first break from the real output. Use `bash` for these checks, not `lab`: a lab brief arrives as a visible message.
+
 **Files and images.** Read learner-referenced material directly (`read`, `ls`, `find`, `grep`; PDFs through a PDF job). Use `show_image` for allowed local images.

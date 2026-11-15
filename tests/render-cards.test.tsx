@@ -883,3 +883,16 @@ describe("question context renders as markdown everywhere (owner, 2026-10-12)", 
 		assert.ok(!html.includes("lh-prose block text-xs"), "no description slot without an ask input");
 	});
 });
+
+describe("HeldToolCard (the answer guard, 2026-11)", () => {
+	it("shows only the tool name — never the command or its output", async () => {
+		const { HeldToolCard } = await import("../components/artifacts/tool-call-card.tsx");
+		const html = renderToStaticMarkup(
+			<HeldToolCard part={{ type: "tool-bash", state: "output-available", toolCallId: "b1", input: { command: "python3 -c 'print(round(2.5))'" }, output: { text: "2" } }} />,
+		);
+		assert.match(html, /data-testid="held-tool-card"/);
+		assert.match(html, /shown after you answer/);
+		assert.ok(!html.includes("round(2.5)"), "the command stays hidden");
+		assert.ok(!html.includes(">2<"), "the output stays hidden");
+	});
+});

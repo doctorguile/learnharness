@@ -35,6 +35,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { PathText } from "@/components/file-path-chip";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { ToolPartRenderer, transcriptToolPresentation } from "@/components/plugin-renderers";
+import { HeldToolCard } from "@/components/artifacts/tool-call-card";
 import { AnsweredCard } from "@/components/answered-card";
 import { MalformedQuestion } from "@/components/malformed-question";
 import { describeSubagentSteer, SubagentSteerCard } from "@/components/artifacts/steer-card";
@@ -115,7 +116,7 @@ import { PluginSessionTopBarActions } from "@/components/plugin-chrome";
 import { usePluginShortcutPage } from "@/components/plugin-shortcuts";
 import { createPluginSessionActionContext, type PluginPageActionContext, type PluginSessionViewInput } from "@/src/core";
 import type { SessionInputViewReader, SessionViewTargets, NativeQuestionViewState, ViewReaderRef } from "./session-view-readers";
-import type { DispatchJobStatus, Phase3, QuestionAnswerData, QuestionFormDraft, TurnUsage, SessionPricing } from "@/src/core";
+import type { ArtifactPartProps, DispatchJobStatus, Phase3, QuestionAnswerData, QuestionFormDraft, TurnUsage, SessionPricing } from "@/src/core";
 import { isSubagentSteer, newestLearnerTurnFrom } from "./transcript-rows";
 import { renderTranscriptFlow, type TranscriptEntry, type TranscriptEntryKind, type TranscriptGroup } from "./transcript-flow";
 import { TranscriptNote, TranscriptWorkingNote } from "./transcript-entry";
@@ -134,6 +135,7 @@ import { CoverageRing } from "@/components/extraction-coverage";
 import { Button } from "@/components/ui/button";
 import {
 	activeProblemOf,
+	answerGuardedPartIndexes,
 	pendingQuestionOf,
 	malformedQuestionsOf,
 	dismissedAnswer,
@@ -1863,7 +1865,7 @@ export function Chat({
 		return id ? { id, kind, streaming, author } : undefined;
 	};
 
-	const renderAssistantPart = (part: LhViewPart, key: TranscriptEntry["key"]): TranscriptEntry[] => {
+	const renderAssistantPart = (part: LhViewPart, key: TranscriptEntry["key"], held = false): TranscriptEntry[] => {
 		const streaming = part.state === "input-streaming" || (part.id !== undefined && part.id === activeMarkdownPartId);
 		const entry = (node: ReactNode, kind: TranscriptEntryKind, actionKind?: PluginTranscriptEntry["kind"], before?: TranscriptEntry | null): TranscriptEntry[] => {
 			const item = { key, kind, node, rail: actionKind !== undefined, descriptor: actionKind
@@ -1919,6 +1921,9 @@ export function Chat({
 				return entry(<AnsweredCard answer={answer} input={part.input} toolCallId={part.toolCallId} toolName={part.type.slice(5)} />, "block", "question", reading);
 			}
 			default: {
+				if (part.type.startsWith("tool-") && held) {
+					return entry(<HeldToolCard part={part as ArtifactPartProps["part"]} />, "work", "tool");
+				}
 				const tool = part.type.startsWith("tool-") ? transcriptToolPresentation(part) : undefined;
 				return tool?.visibility ? entry(<ToolPartRenderer part={part} />, tool.visibility, tool.entryKind) : [];
 			}
@@ -1984,6 +1989,10 @@ export function Chat({
 			segmentStart = entries.length;
 		};
 
+		// The answer guard (2026-11): runs made in this message before a
+		// still-open graded question / active problem may carry its grading
+		// key — hold their cards back.
+		const heldParts = answerGuardedPartIndexes(m.parts, activeProblem?.toolCallId ?? null);
 		for (const [pi, part] of m.parts.entries()) {
 			if (part.type === "step-start") {
 				sourceId = part.sourceMessageId;
@@ -2006,7 +2015,7 @@ export function Chat({
 				thoughtFromThisTurn ||= sourceId !== undefined && !canonicalSourceIds.has(sourceId);
 				continue;
 			}
-			for (const entry of renderAssistantPart(part, transcriptIds.part(part) ?? part.id ?? pi)) add(entry);
+			for (const entry of renderAssistantPart(part, transcriptIds.part(part) ?? part.id ?? pi, heldParts.has(pi))) add(entry);
 		}
 		flushThinking(true);
 		const tailSegment = side?.get(m.parts.length);

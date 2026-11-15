@@ -419,7 +419,7 @@ function steerText(kind: JobKind, result: JobResult): string {
 	if (kind === "research")
 		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings:\n\n${(result as ResearchResult).brief}`;
 	if (kind === "lab")
-		return `Lab run complete — the lab worker's brief follows, with the exact commands it ran and their real output. Teach from that output, not from memory; show the learner the commands and output that matter:\n\n${(result as LabResult).brief}`;
+		return `Lab run complete — the lab worker's brief follows: its verdict, the exact commands it ran and their real output, and the app's own log of those commands. Teach from that output, not from memory; show the learner the commands and output that matter. If the verdict refutes something you already taught, correct it openly:\n\n${(result as LabResult).brief}`;
 	if (kind === "pdf")
 		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
 	if (kind === "demo")
