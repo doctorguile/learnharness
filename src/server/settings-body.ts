@@ -232,6 +232,15 @@ export function parseAgentSettingsBody(body: unknown): SettingsBodyResult<AgentS
 		}
 		settings.fileAccess = parsed.settings;
 	}
+	// Code & shell (2026-11): same strict write side. Absent = ON.
+	if (raw.shell !== undefined) {
+		const shell = asRecord(raw.shell);
+		if (!shell) return { ok: false, error: "shell must be an object" };
+		if (shell.enabled !== undefined && typeof shell.enabled !== "boolean") {
+			return { ok: false, error: "shell.enabled must be a boolean" };
+		}
+		settings.shell = shell.enabled === undefined ? {} : { enabled: shell.enabled };
+	}
 	return { ok: true, settings };
 }
 

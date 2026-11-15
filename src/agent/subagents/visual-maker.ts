@@ -1,3 +1,4 @@
+import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import { createAppAgent } from "../app-agent.ts";
@@ -75,6 +76,9 @@ export interface VisualMakerOptions {
 	/** Money channel: one call per loop iteration (streamSimple), folded
 	 * into JobRecord.usage. */
 	onUsage?: (usage: Usage) => void;
+	/** Code & shell (2026-11): bash / write / edit, executed by this loop
+	 *  by name (runExtraTool). Absent = the setting is off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 	/** Test seam for Antigravity ACP visual-maker runs. */
@@ -220,7 +224,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	}
 
 	const tools = createVisualTools({ pdf: Boolean(pdf) });
-	const toolDeclarations = Object.values(tools);
+	const toolDeclarations = [...Object.values(tools), ...Object.values(opts.coding ?? {})];
 	const engine = opts.engine ?? piEngineFor("visualMaker");
 	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
 	// factory pin to consult (engine.level is the resolved/clamped value).
@@ -229,11 +233,12 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	const capture = createBackgroundCapture({ role: "visualMaker", runId: sessionId, sourceId: opts.chatId });
 	/** The picture being annotated; in PDF mode crop_page replaces it. */
 	let learnerImage: LearnerImage | PdfFigureImage | undefined = input.image ?? pdf?.pageImage;
-	const systemPrompt = pdf
+	const basePrompt = pdf
 		? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}\n\n${PDF_INSTRUCTIONS}`
 		: learnerImage
 			? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}`
 			: INSTRUCTIONS;
+	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE}` : basePrompt;
 	const prompt = [
 		pdf
 			? "Brief for ONE annotated figure from the learner's PDF (from the teacher, verbatim — it is everything you know):"
@@ -372,16 +377,19 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 			opts.abortSignal?.throwIfAborted();
 			const acpSessionKey = `visual-maker:${sessionId}`;
 			const labels = { write_svg: "Write SVG", edit_svg: "Edit SVG", render_svg: "Render SVG", ...(pdf ? { crop_page: "Crop Page" } : {}) };
-			const agentTools: AgentTool<any, any>[] = Object.entries(labels).map(([name, label]) => ({
-				...tools[name]!, label,
-				execute: async (_id, args: Record<string, unknown>) => {
-					const outcome = await executeTool(name, args ?? {});
-					opts.abortSignal?.throwIfAborted();
-					if (outcome.kind === "text") return { content: [{ type: "text", text: outcome.text }], details: null, isError: outcome.text.startsWith("ERROR:") || outcome.text.startsWith("RENDER ERROR") };
-					const text = outcome.kind === "render" ? LOOK_MESSAGE : [cropText(outcome, true), cropLookMessage(outcome.width, outcome.height)].join("\n");
-					return { content: previewBlocks(text, outcome.image), details: null };
-				},
-			}));
+			const agentTools: AgentTool<any, any>[] = [
+				...Object.entries(labels).map(([name, label]) => ({
+					...tools[name]!, label,
+					execute: async (_id: string, args: Record<string, unknown>) => {
+						const outcome = await executeTool(name, args ?? {});
+						opts.abortSignal?.throwIfAborted();
+						if (outcome.kind === "text") return { content: [{ type: "text" as const, text: outcome.text }], details: null, isError: outcome.text.startsWith("ERROR:") || outcome.text.startsWith("RENDER ERROR") };
+						const text = outcome.kind === "render" ? LOOK_MESSAGE : [cropText(outcome, true), cropLookMessage(outcome.width, outcome.height)].join("\n");
+						return { content: previewBlocks(text, outcome.image), details: null };
+					},
+				})),
+				...Object.values(opts.coding ?? {}),
+			];
 			let turns = 0;
 			const agent = createAppAgent({
 				identity: APP_IDENTITY,
@@ -544,6 +552,12 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 			let renderImage: Preview | null = null; // appended AFTER the tool results
 			let cropImage: (Crop & { resultIndex: number }) | null = null;
 			for (const call of toolCalls) {
+				const extra = await runExtraTool(opts.coding, call, opts.abortSignal);
+				if (extra) {
+					opts.onActivity?.(call.name);
+					toolResults.push(extra);
+					continue;
+				}
 				const outcome = await executeTool(call.name, (call.arguments ?? {}) as Record<string, unknown>);
 				if (outcome.kind === "text") toolResults.push(toolText(call.id, call.name, outcome.text));
 				else if (outcome.kind === "render") {

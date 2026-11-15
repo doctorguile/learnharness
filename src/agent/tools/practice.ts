@@ -47,6 +47,9 @@ export interface PracticeToolContext {
 	 *  Each absent context (tests) = absent from the registry. */
 	graph?: GraphToolContext;
 	jobs?: JobToolContext;
+	/** Code & shell (2026-11): bash / write / edit; present = setting on.
+	 *  The `lab` dispatch joins with it (needs `jobs`). */
+	coding?: Record<string, AgentTool<any>>;
 }
 
 /** TURN-SCOPED GATE STATE (the BKT incident, 2026-10-05): the gates used
@@ -202,7 +205,7 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 	// teach-only), and the prober's map readers when the settings gate opened. None are
 	// toggle-filtered: problem/conclude are the session; these are
 	// exceptions the doctrine says to reach for rarely.
-	const jobs = ctx.jobs ? jobTools(ctx.jobs) : null;
+	const jobs = ctx.jobs ? jobTools({ ...ctx.jobs, lab: ctx.coding !== undefined }) : null;
 	// healToolRecord (owner, 2026-10-09 — the whitehead generalization):
 	// the standard argument heal over the WHOLE registry. problem/conclude
 	// keep their own (target-normalizing) prepareArguments as the composed
@@ -220,5 +223,9 @@ export function practiceTools(ctx: PracticeToolContext, gate: PracticeGate = cre
 		...(ctx.chatStore?.saveImageSnapshot
 			? { show_image: createShowImageTool({ chatId: ctx.chatId, chatStore: { saveImageSnapshot: ctx.chatStore.saveImageSnapshot.bind(ctx.chatStore) }, canAnnotate: false }) }
 			: {}),
+		// Code & shell (owner, 2026-11): practice can check a solution by
+		// running it, like every role.
+		...(jobs?.lab ? { lab: jobs.lab } : {}),
+		...(ctx.coding ?? {}),
 	});
 }

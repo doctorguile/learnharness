@@ -75,11 +75,20 @@ A side answer is **not an application turn**. [`server/side-chat.ts`](../src/ser
 
 | Agent | Interaction | Other tools |
 | --- | --- | --- |
-| Prober | `probe` or `recall`, `ask_user_question`, `probe_done` | Read-only files, research/PDF dispatch; gated graph readers |
-| Teacher | `quiz` or `explain`, `ask_user_question`, `plan_init` | Read-only files, research/PDF/demo/visual dispatch; `show_image` |
-| Practitioner | `problem`, `conclude` | Read-only files, research/PDF dispatch; `show_image`; gated graph readers |
+| Prober | `probe` or `recall`, `ask_user_question`, `probe_done` | Read-only files, research/PDF/lab dispatch; gated graph readers; code & shell when enabled |
+| Teacher | `quiz` or `explain`, `ask_user_question`, `plan_init` | Read-only files, research/PDF/demo/visual/lab dispatch; `show_image`; code & shell when enabled |
+| Practitioner | `problem`, `conclude` | Read-only files, research/PDF/lab dispatch; `show_image`; gated graph readers; code & shell when enabled |
 
 Mechanic choices, settings toggles, and readiness affect availability. Practice side tools are composed separately from teaching toggles. Claude-family agents can receive `send_to_user`. Argument healing precedes semantic validation; invalid calls return errors the model can correct.
+
+**Code & shell** (`src/agent/tools/coding.ts`, composed by `src/server/coding.ts`): pi's own `bash`, `write` and `edit` (`@earendil-works/pi-coding-agent`) plus the `lab` dispatch, in every registry and every background worker, so teaching can rest on output the agent actually ran. The switch is `agent.shell.enabled` in Settings → Agent; **absent = on**. The app keeps its own `read`/`ls`/`find`/`grep`. Facts that matter:
+
+- **No time limit.** These tools bypass `serverExecute`'s 30 s guard. The learner stops a command with Esc (aborts the turn) or the activity dock's Abort (jobs); the abort signal reaches pi's bash, which kills the process tree. A running command refreshes the turn-liveness entry every minute (`touchTurn`), so the 30-minute leak guard only evicts stuck turns.
+- **Working folder** `data/labs/<chatId>/` is the default location, **not a sandbox**: commands run with the server user's permissions and can reach any path, network and credential that user can.
+- **A guard** (`shellGuard`) refuses `kubectl delete/apply/edit/patch/scale`, `gcloud … delete/create/update`, `terraform apply/destroy`, `git push` and `rm -rf` outside the lab folder. It stops mistakes; it is not a security boundary.
+- **PATH:** the login shell's `PATH` (`$SHELL -ilc`, read once per process) is merged in front of the server's, because the packaged app starts with launchd's minimal `PATH`.
+- **Abort after a tool call:** pi's loop makes one more model call with the aborted signal; `piEngineForSpec`'s stream answers it as `stopReason: "aborted"` without calling the provider (pi-ai's `lazyStream` would label it `"error"`).
+- **Privacy:** command output is stored in the chat/job records and sent to the model provider.
 
 Question tools validate and execute server-side, returning a synthetic terminating placeholder. It stops a clean question pose, including mixed tool batches, but is not saved. The actual learner answer becomes the call's result later. The browser shuffles options and grades select questions; free recall exposes the committed answer for model judgment. Sibling pending questions are answered without inference until the last is resolved.
 
@@ -112,6 +121,8 @@ A dispatch card shows the outcome from its exact tool call’s saved return firs
 This is single-process coordination over JSON files, not a transactional queue or exactly-once provider execution. In-memory composer steers do not have the same durability as job delivery.
 
 ### Shared worker-request admission
+
+The lab worker (`src/agent/subagents/lab.ts`, role `labRunner`, strong tier) writes and runs code to answer one question and returns a brief with the exact commands and their real output. With code & shell on, every worker also gets `bash`/`write`/`edit`; the visual maker and PDF reader run them inside their own loops (`runExtraTool`).
 
 One process-global FIFO gate limits background **model request streams**, releasing each permit when the request ends, before tools or child waits—not after a whole agent finishes. Settings → Agent → Models → **Concurrent worker requests** (`agent.workerRequestConcurrency`) defaults to **8**, including when unset. Any positive safely representable whole integer is accepted without an arbitrary cap; invalid values are rejected, not clamped. A live increase drains queued requests immediately up to the limit; a decrease lets active requests finish and admits another only when the active count is below the new limit. Queued cancellation prevents provider dispatch.
 
@@ -197,7 +208,7 @@ API environment values override saved keys. Packaged subscription refresh creden
 
 ### File access and external services
 
-Read-only file tools default to the server user's home, not a selected project or app data root. Walk exclusions reduce noise; they are not access authority. Session attachments carry local paths rather than uploads.
+Read-only learner-file tools (`read`/`ls`/`find`/`grep`) default to the server user's home, not a selected project or app data root; the code & shell tools above are not read-only and run in `data/labs/<chatId>/` without sandboxing. Walk exclusions reduce noise; they are not access authority. Session attachments carry local paths rather than uploads.
 
 The **sensitive-path guard** refuses known private home locations, `.env` files, configured auth/subscription files, recognized credential temporary files, and plugin credential files following the [plugin authoring convention](plugin-authoring.md#backend-and-data). It checks named/canonical paths; walks skip protected locations. It is path-based defense in depth, not a content scanner, sandbox, metadata-hiding guarantee, or allowed-folders setting. Other sensitive files and learning records can remain readable. See [`fs-shared.ts`](../src/agent/tools/fs-shared.ts).
 

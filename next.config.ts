@@ -124,6 +124,10 @@ const nextConfig: NextConfig = {
 	serverExternalPackages: [
 		"@earendil-works/pi-ai",
 		"@earendil-works/pi-agent-core",
+		// Code & shell (2026-11): pi's bash/write/edit. Its root import pulls
+		// in quickjs-wasi (WASM with "env"/"wasi_snapshot_preview1" imports),
+		// which Turbopack cannot bundle ("Module not found: Can't resolve 'env'").
+		"@earendil-works/pi-coding-agent",
 		"pdfjs-dist", // sources v0: bundling breaks its node fake-worker path
 		"@napi-rs/canvas", // native binding — bundling breaks the .node require
 		"@silvia-odwyer/photon-node", // CJS loads its adjacent WASM from disk

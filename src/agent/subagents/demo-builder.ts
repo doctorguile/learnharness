@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { WORKER_CODING_NOTE } from "../tools/coding.ts";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Usage } from "@earendil-works/pi-ai";
 import { serverExecute } from "../tool-execute.ts";
@@ -42,6 +43,9 @@ export interface DemoBuilderOptions {
 	abortSignal?: AbortSignal;
 	/** Money channel: one call per agent step, folded into JobRecord.usage. */
 	onUsage?: (usage: Usage) => void;
+	/** Code & shell (2026-11): bash / write / edit next to write_demo /
+	 *  run_demo. Absent = the setting is off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
@@ -204,10 +208,10 @@ export async function runDemoBuilder(input: DemoBuilderInput, opts: DemoBuilderO
 
 	let finalText = "";
 	try {
-		const result = await runSubagent(Object.values(createDemoBuilderTools(state, headless, opts.onActivity)), {
+		const result = await runSubagent([...Object.values(createDemoBuilderTools(state, headless, opts.onActivity)), ...Object.values(opts.coding ?? {})], {
 			role: "demoBuilder",
 			engine: opts.engine,
-			systemPrompt: INSTRUCTIONS,
+			systemPrompt: opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE}` : INSTRUCTIONS,
 			prompt,
 			maxTurns: opts.maxSteps,
 			abortSignal: opts.abortSignal,

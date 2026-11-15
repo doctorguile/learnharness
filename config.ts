@@ -32,6 +32,10 @@ export const PATHS = {
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */
 	debug: path.join(/* turbopackIgnore: true */ DATA_ROOT, "debug"),
+	/** Code & shell working folders, one per chat: data/labs/<chatId>/
+	 * (src/server/coding.ts). The default place for bash/write/edit — NOT a
+	 * sandbox: commands can reach any path the app's user can. */
+	labs: path.join(/* turbopackIgnore: true */ DATA_ROOT, "labs"),
 } as const;
 
 // ─── Models ────────────────────────────────────────────────────────────────
@@ -54,6 +58,7 @@ export type ModelRole =
 	| "demoBuilder"
 	| "visualMaker"
 	| "pdfReader"
+	| "labRunner"
 	| "extractor"
 	| "auditor"
 	| "sideQuestion";

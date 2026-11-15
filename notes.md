@@ -1,6 +1,6 @@
 # LearnHarness notes
 
-Working notes from code review. Sections 1–4 are checked against commit `5a15b74` (`main`) and the local profile on this Mac. Section 5 describes branch `keyless-web-fallback` (commits `a5ab950`, `c8ce811`). Where a point is my reading and not tested, it is marked.
+Working notes from code review. Sections 1–4 are checked against commit `5a15b74` (`main`) and the local profile on this Mac. Section 5 describes the web fallbacks (squashed into `doctorguile` as `1070e89`). Section 8 describes branch `pi-coding-tools`. Where a point is my reading and not tested, it is marked.
 
 ---
 
@@ -269,3 +269,63 @@ None of these defeats a human check (a CAPTCHA that needs a click). Surf passes 
 - **Fixed.** `src/server/chat-handler.ts` (around line 111) said keyless servers never see the research tool. The code does not do this: `src/agent/tools/jobs.ts` says research dispatch does not depend on search credentials, and `searchAvailable` is passed through but never read by `jobTools`. The comment is now corrected.
 - **Fixed.** `src/agent/tools/web.ts` header comment said research needs search configured. The header is rewritten.
 - `docs/architecture.md` does not describe the research fetch path or its limits (Cloudflare, Jina). Candidate for an update.
+
+---
+
+## 8. Code & shell tools (branch `pi-coding-tools`)
+
+Owner request: "without bash and writing code and testing code, a lot of its teaching can be hallucinated". Plan approved 2026-11 with one change: **on by default**.
+
+### What it does
+
+- **Every role** (prober, teacher, practice) gets pi's own `bash`, `write`, `edit` from `@earendil-works/pi-coding-agent@1.4.0`, plus a `lab` dispatch tool.
+- **Every background worker** (researcher, demo builder, visual maker, PDF reader) gets `bash`/`write`/`edit` too. The extractor and auditor do not.
+- **`lab` job**: a background worker (role `labRunner`, strong tier, max 30 turns) that writes and runs code for one question and returns: Summary, Commands run (exact command + real output), Findings, Gaps.
+- **Switch**: Settings → Agent → Code & shell (`agent.shell.enabled`, absent = on).
+- **Working folder**: `data/labs/<chatId>/`. Not a sandbox.
+- **No time limit.** Stop with Esc (aborts the turn) or the dock's Abort (jobs). A running command keeps the turn alive (`touchTurn`, every minute).
+- **Guard** (mistake-stopper, not a boundary): blocks `kubectl delete/apply/edit/patch/scale`, `gcloud … delete/create/update`, `terraform apply/destroy`, `git push`, `rm -rf` outside the lab folder.
+- **PATH**: login shell `PATH` (`$SHELL -ilc`) merged in front, for the packaged app's minimal `PATH`.
+- **Prompt**: `shared/35-grounding.md` (all three roles, practice allowlist too). Workers get one appended paragraph (`WORKER_CODING_NOTE`).
+
+### Files
+
+| File | Role |
+|---|---|
+| `src/agent/tools/coding.ts` | `createCodingTools`, `shellGuard`, `runExtraTool`, `WORKER_CODING_NOTE` |
+| `src/server/coding.ts` | gate, lab folder, login-shell PATH, heartbeat |
+| `src/agent/subagents/lab.ts` | the lab worker and its prompt |
+| `src/agent/tools/jobs.ts`, `runner.ts`, `contracts/jobs.ts` | `lab` job kind, input, result, steer/abort text |
+| `src/agent/tools.ts`, `tools/practice.ts`, `chat-handler.ts` | registries + wiring |
+| `researcher.ts`, `demo-builder.ts`, `visual-maker.ts`, `pdf-reader.ts` | worker tools |
+| settings (`settings.ts`, `settings-resolution.ts`, `settings-body.ts`, `agent-section.tsx`) | `agent.shell` |
+| UI (`artifacts/index.ts`, `tool-call-card.tsx`, `live-tool-card.tsx`, `job-card.tsx`, `steer-card.tsx`, `dispatch-card.tsx`, `activity-dock.tsx`, `pending.ts`) | cards, labels |
+| `next.config.ts` | `pi-coding-agent` in `serverExternalPackages` |
+| `tests/coding-tools.test.ts` | 51 tests |
+
+### Problems found and fixed during the work
+
+1. **Next.js could not bundle `pi-coding-agent`** (`quickjs-wasi` WASM: "Can't resolve 'env'"). Fix: `serverExternalPackages`.
+2. **Tool cards showed no output**: the view reads `details`; pi's tools put output in `content`. Fix: copy the text into `details.text`.
+3. **Esc during a command showed "Retrying…" and "Something went wrong: This operation was aborted".** Two causes:
+   - the chat treats only the text `Operation aborted` as an abort; pi's bash says `Command aborted`. Fix: the wrapper rethrows `Operation aborted` when the signal is aborted.
+   - after an aborted tool, pi's loop makes one more model call with the aborted signal; pi-ai's `lazyStream` labels that `stopReason: "error"` (reproduced against the LiteLLM endpoint: pre-aborted → `error`, mid-call → `aborted`). Fix: `piEngineForSpec`'s stream returns `aborted` at once for a pre-aborted signal. This also affected aborts during the app's own tools; long commands made it common. Upstream pi-ai bug, not reported yet.
+4. **`labDir("..")` escaped `data/labs`.** Fix: dots are not allowed in the folder name.
+
+### Checks
+
+- Typecheck clean; lint 0 errors; full suite 3280/3281 (the one failure is the old `claude-code-tool-bridge` test).
+- Live, dev server started with a minimal `PATH`, real model (LiteLLM, claude-opus-5-5):
+  - prober ran `kubectl version --client` and `gcloud --version`; output matched a manual run;
+  - `sleep 600`: still running after 40 s (no time limit), live card "Running a command…", Esc → process gone at once, clean abort (after fixes);
+  - `lab`: wrote and ran a Python stability script (~55 s), badge "LAB run complete", wake turn taught from the real output; the script ran the same by hand;
+  - `lab` running `sleep 900` → dock "End Lab agent" → process gone, "Aborted by learner", abort badge;
+  - switch off → tool list has no `bash`/`write`/`edit`/`lab`.
+- Packaged (`make app`): 445 → 489 MB. The packaged server, run with the app's Electron binary and a launchd-style `PATH`, found `kubectl` and `gcloud` through the login-shell `PATH`.
+
+### Open
+
+- Not installed to `/Applications` yet (`make install-app`).
+- Report the pi-ai `lazyStream` abort label bug upstream.
+- The model can repeat its abort acknowledgement (`send_to_user` and plain text); model behaviour, not this change.
+

@@ -168,6 +168,10 @@ const ACTIVITY_LABELS: Record<string, string> = {
 	demo: "Building a demo…",
 	visual: "Making a visual…",
 	pdf: "Reading a PDF…",
+	lab: "Dispatching a lab run…",
+	bash: "Running a command…",
+	write: "Writing a file…",
+	edit: "Editing a file…",
 	plan_init: "Drawing up the plan…",
 	probe_done: "Concluding the assessment…",
 };

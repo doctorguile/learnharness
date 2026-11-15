@@ -1,3 +1,4 @@
+import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import { createAppAgent } from "../app-agent.ts";
@@ -76,6 +77,9 @@ export interface PdfReaderOptions {
 	headless?: HeadlessApi;
 	/** Optional assistant-turn cap; omitted = no turn-count limit. */
 	maxIterations?: number;
+	/** Code & shell (2026-11): bash / write / edit, executed by this loop
+	 *  by name (runExtraTool). Absent = the setting is off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 	/** Test seam for Antigravity ACP pdf-reader runs. */
@@ -194,7 +198,8 @@ export async function runPdfReaderAgent(
 	// runs browser-free; text tools always worked without one.
 
 	const tools = createPdfTools(pdfPath);
-	const toolDeclarations = Object.values(tools);
+	const toolDeclarations = [...Object.values(tools), ...Object.values(opts.coding ?? {})];
+	const systemPrompt = opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE}` : INSTRUCTIONS;
 	const engine = opts.engine ?? piEngineFor("pdfReader");
 	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
 	// factory pin to consult (engine.level is the resolved/clamped value).
@@ -295,26 +300,29 @@ export async function runPdfReaderAgent(
 			opts.abortSignal?.throwIfAborted();
 			const acpSessionKey = `pdf-reader:${sessionId}`;
 			const labels = { pdf_info: "PDF Info", pdf_extract: "PDF Extract", pdf_search: "PDF Search", pdf_render: "PDF Render" };
-			const agentTools: AgentTool<any, any>[] = Object.entries(labels).map(([name, label]) => ({
-				...tools[name]!, label,
-				execute: async (_id, args: Record<string, unknown>) => {
-					const outcome = await executeTool(name, args ?? {});
-					if (outcome.kind === "text") return { content: [{ type: "text", text: outcome.text }], details: null, isError: outcome.text.startsWith("ERROR:") };
-					return {
-						content: [
-							{ type: "text", text: `Rendered ${outcome.images.length} page(s) at ${outcome.dpi} DPI (${outcome.images.map((pg) => `p${pg.page}`).join(", ")}). Read the images carefully (equations, diagrams, layout).` },
-							...pageBlocks(outcome.images),
-						],
-						details: null,
-					};
-				},
-			}));
+			const agentTools: AgentTool<any, any>[] = [
+				...Object.entries(labels).map(([name, label]) => ({
+					...tools[name]!, label,
+					execute: async (_id: string, args: Record<string, unknown>) => {
+						const outcome = await executeTool(name, args ?? {});
+						if (outcome.kind === "text") return { content: [{ type: "text" as const, text: outcome.text }], details: null, isError: outcome.text.startsWith("ERROR:") };
+						return {
+							content: [
+								{ type: "text" as const, text: `Rendered ${outcome.images.length} page(s) at ${outcome.dpi} DPI (${outcome.images.map((pg) => `p${pg.page}`).join(", ")}). Read the images carefully (equations, diagrams, layout).` },
+								...pageBlocks(outcome.images),
+							],
+							details: null,
+						};
+					},
+				})),
+				...Object.values(opts.coding ?? {}),
+			];
 			let turns = 0;
 			const agent = createAppAgent({
 				identity: APP_IDENTITY,
 				sessionId,
 				initialState: {
-					systemPrompt: INSTRUCTIONS,
+					systemPrompt,
 					model: engine.model,
 					thinkingLevel: reasoning,
 					tools: agentTools,
@@ -400,7 +408,7 @@ export async function runPdfReaderAgent(
 		for (let iteration = 0; maxIterations === undefined || iteration < maxIterations; iteration++) {
 			const result = await streamOnce(
 				streamEngine,
-				INSTRUCTIONS,
+				systemPrompt,
 				messages,
 				toolDeclarations,
 				sessionId,
@@ -444,12 +452,18 @@ export async function runPdfReaderAgent(
 
 			for (const call of toolCalls) {
 				try {
-					const outcome = await executeTool(call.name, (call.arguments ?? {}) as Record<string, unknown>);
-					if (outcome.kind === "text") toolResults.push(toolText(call.id, call.name, outcome.text));
-					else {
-						renderedImages = [...(renderedImages ?? []), ...outcome.images];
-						toolResults.push(toolText(call.id, call.name,
-							`Rendered ${outcome.images.length} page(s) at ${outcome.dpi} DPI — processed images or explicit omission notes follow below. Read the images carefully (equations, diagrams, layout).`));
+					const extra = await runExtraTool(opts.coding, call, opts.abortSignal);
+					if (extra) {
+						opts.onActivity?.(call.name);
+						toolResults.push(extra);
+					} else {
+						const outcome = await executeTool(call.name, (call.arguments ?? {}) as Record<string, unknown>);
+						if (outcome.kind === "text") toolResults.push(toolText(call.id, call.name, outcome.text));
+						else {
+							renderedImages = [...(renderedImages ?? []), ...outcome.images];
+							toolResults.push(toolText(call.id, call.name,
+								`Rendered ${outcome.images.length} page(s) at ${outcome.dpi} DPI — processed images or explicit omission notes follow below. Read the images carefully (equations, diagrams, layout).`));
+						}
 					}
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);

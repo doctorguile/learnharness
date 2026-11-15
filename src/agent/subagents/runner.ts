@@ -13,11 +13,14 @@ import {
 	type BuiltinJobKind,
 	type JobRecord,
 	type JobUsage,
+	type LabResult,
+	type LabToolInput,
 	type PdfResult,
 	type PdfToolInput,
 	type ResearchResult,
 	type ResearchToolInput,
 	type SteerMessage,
+	type SubagentResult,
 	type UsageStepLike,
 	type VisualResult,
 	type VisualToolInput,
@@ -35,6 +38,8 @@ import { runResearcherAgent } from "./researcher.ts";
 import { runVisualMaker } from "./visual-maker.ts";
 import { loadLearnerImage, type LearnerImage } from "../tools/learner-image.ts";
 import { loadPdfFigureSource, type PdfFigureSource } from "../tools/pdf-figure.ts";
+import { runLabAgent } from "./lab.ts";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
 
 /**
  * The background job runner (contracts.ts "THE ASYNC PROTOCOL" §2–3), created
@@ -65,9 +70,10 @@ export const researchModelOverride: { current?: PiEngine } = {};
 export const demoModelOverride: { current?: PiEngine } = {};
 export const visualModelOverride: { current?: PiEngine } = {};
 export const pdfModelOverride: { current?: PiEngine } = {};
+export const labModelOverride: { current?: PiEngine } = {};
 
 /** The dispatch-time tool input (from src/agent/tools/jobs.ts schemas). */
-type JobToolInput = ResearchToolInput | DemoToolInput | VisualToolInput | PdfToolInput;
+type JobToolInput = ResearchToolInput | DemoToolInput | VisualToolInput | PdfToolInput | LabToolInput;
 
 export interface JobRunnerDeps {
 	chatStore: ChatStore;
@@ -102,6 +108,10 @@ export interface JobRunnerDeps {
 	 *  Injected because the agent layer may not read the key store; absent
 	 *  in tests that inject engines directly (test engines never owe a key). */
 	providerKeyMissing?: (provider: string, tier: ModelSlotName) => ProviderKeyMissing | null;
+	/** Code & shell (2026-11, owner): bash / write / edit for a job's chat,
+	 *  read fresh per job — undefined = agent.shell is off (then workers get
+	 *  no tools and a lab job fails honestly). server/coding.ts. */
+	codingToolsFor?: (chatId: string) => Record<string, AgentTool<any>> | undefined;
 }
 
 export interface JobRunner {
@@ -133,6 +143,7 @@ const KIND_ROLE: Record<BuiltinJobKind, ModelRole> = {
 	demo: "demoBuilder",
 	visual: "visualMaker",
 	pdf: "pdfReader",
+	lab: "labRunner",
 };
 
 export function createJobRunner(deps: JobRunnerDeps): JobRunner {
@@ -184,6 +195,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 			demoBuilder: demoModelOverride,
 			visualMaker: visualModelOverride,
 			pdfReader: pdfModelOverride,
+			labRunner: labModelOverride,
 		};
 		return testOverride[KIND_ROLE[kind]]?.current ?? deps.engineFor?.(KIND_ROLE[kind]);
 	}
@@ -196,6 +208,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 		demo: (jobId, engine, input, loop) => runDemoJob(jobId, engine, input, loop),
 		visual: (jobId, engine, input, loop) => runVisualJob(jobId, engine, input, loop),
 		pdf: (jobId, engine, input, loop) => runPdfJob(jobId, engine, input, loop),
+		lab: (jobId, engine, input, loop) => runLabJob(jobId, engine, input, loop),
 	};
 
 	async function runJob(jobId: string, input?: JobToolInput): Promise<void> {
@@ -226,10 +239,14 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				| DemoToolInput
 				| VisualToolInput
 				| PdfToolInput
+				| LabToolInput
 				| undefined;
 			const pdf = resolved as PdfToolInput | undefined;
-			const failure: ResearchResult | DemoResult | VisualResult | PdfResult =
-				job.kind === "research"
+			const lab = resolved as LabToolInput | undefined;
+			const failure: SubagentResult =
+				job.kind === "lab"
+					? { question: typeof lab?.question === "string" ? lab.question : "", brief: `Lab failed: ${reason}` }
+					: job.kind === "research"
 					? { brief: `Research failed: ${reason}`, sources: [] }
 					: job.kind === "demo"
 						? {
@@ -327,7 +344,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 	 * Save the computation outcome and session delivery obligation together.
 	 * Worker liveness ends after cleanup, not after a lesson consumes the result.
 	 */
-	async function finishJob(jobId: string, result: ResearchResult | DemoResult | VisualResult | PdfResult): Promise<void> {
+	async function finishJob(jobId: string, result: SubagentResult): Promise<void> {
 		const job = jobStore.getJob(jobId);
 		if (!job) return;
 		// Aborted mid-run (abortJob flips the record before
@@ -401,6 +418,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				engine: model,
 				search: deps.searchProvider,
 				webFallbacks: deps.webFallbacks?.(),
+				coding: deps.codingToolsFor?.(job.chatId),
 				pdfDir,
 				abortSignal: loop.abortSignal,
 				chatId: loop.chatId,
@@ -453,6 +471,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				{ title, brief },
 				{
 					engine: model,
+					coding: deps.codingToolsFor?.(job.chatId),
 					abortSignal: loop.abortSignal,
 					chatId: loop.chatId,
 					onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
@@ -508,6 +527,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 					{ brief, image, pdf },
 					{
 						engine: model,
+						coding: deps.codingToolsFor?.(job.chatId),
 						abortSignal: loop.abortSignal,
 						chatId: loop.chatId,
 						onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
@@ -554,6 +574,7 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 				{ path, question },
 			{
 				engine: model,
+				coding: deps.codingToolsFor?.(job.chatId),
 				abortSignal: loop.abortSignal,
 				chatId: loop.chatId,
 				onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
@@ -571,7 +592,63 @@ export function createJobRunner(deps: JobRunnerDeps): JobRunner {
 		}
 	}
 
+	// ─── lab (code & shell wave, 2026-11) ────────────────────────────────────
+
+	async function runLabJob(
+		jobId: string,
+		model: PiEngine | undefined,
+		passedInput: JobToolInput | undefined,
+		loop: LoopContext,
+	): Promise<void> {
+		const ctx = jobContext(jobId);
+		if (!ctx) return;
+		const { job } = ctx;
+
+		const input = (passedInput ?? resolveInput(job, passedInput)) as LabToolInput | undefined;
+		const question = typeof input?.question === "string" ? input.question.trim() : "";
+		const fail = async (reason: string) => {
+			if (stillRunning(jobId)) jobStore.updateJob(jobId, { error: reason });
+			await finishJob(jobId, { question, brief: `Lab failed: ${reason}` } satisfies LabResult);
+		};
+		if (!question) return fail("the lab question is unavailable.");
+		// The setting may have been turned off between dispatch and spawn.
+		const coding = deps.codingToolsFor?.(job.chatId);
+		if (!coding) return fail("code & shell is turned off in Settings → Agent.");
+
+		try {
+			jobStore.updateJob(jobId, { activity: "running lab" });
+			const result = await runLabAgent(
+				{ question, ...(typeof input?.context === "string" && input.context.trim() ? { context: input.context } : {}) },
+				{
+					engine: model,
+					coding,
+					abortSignal: loop.abortSignal,
+					chatId: loop.chatId,
+					onUsage: (usage) => loop.onUsage(piUsageToStep(usage)),
+					onToolStart: (toolName, args) => jobStore.updateJob(jobId, { activity: labActivityLine(toolName, args) }),
+				},
+			);
+			if (isSubagentFailure("lab", result) && stillRunning(jobId))
+				jobStore.updateJob(jobId, { error: result.brief.replace(/^Lab failed:\s*/i, "") });
+			await finishJob(jobId, result);
+		} catch (err) {
+			if (loop.abortSignal.aborted) return;
+			await fail(err instanceof Error ? err.message : String(err));
+		}
+	}
+
 	return { runJob };
+}
+
+/** The lab's activity line: the command for bash, the path for files. */
+function labActivityLine(toolName: string, args: unknown): string {
+	const a = (args ?? {}) as { command?: unknown; path?: unknown };
+	if (toolName === "bash" && typeof a.command === "string") {
+		const line = a.command.split("\n")[0] ?? "";
+		return `bash: ${line.length > 60 ? `${line.slice(0, 60)}…` : line}`;
+	}
+	if (typeof a.path === "string") return `${toolName}: ${a.path}`;
+	return toolName;
 }
 
 // ─── module-level pure helpers ──────────────────────────────────────────────

@@ -21,6 +21,7 @@ const KIND_LABEL: Record<JobKind, string> = {
 	visual: "Figure agent",
 	pdf: "PDF reader",
 	plugin: "Plugin worker",
+	lab: "Lab agent",
 };
 
 export function showsToolDispatch(part: { state?: string }): boolean {

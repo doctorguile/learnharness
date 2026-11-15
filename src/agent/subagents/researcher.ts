@@ -1,4 +1,5 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { WORKER_CODING_NOTE } from "../tools/coding.ts";
 import type { Usage } from "@earendil-works/pi-ai";
 import { createWebTools, type WebFallbacks } from "../tools/web.ts";
 import { createPdfReadTools } from "../tools/pdf-read.ts";
@@ -78,6 +79,8 @@ export interface ResearcherRunOptions {
 	 *  2026-11 — server/search.ts webFallbacks). Absent = the pre-wave
 	 *  default (no search fallback, Jina Reader rescue on fetch). */
 	webFallbacks?: WebFallbacks;
+	/** Code & shell (2026-11): bash / write / edit. Absent = setting off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** The researcher's PDF dir (PDF wave, 2026-10-07): when present, the
 	 *  toolset gains web_fetch_pdf + pdf_info/pdf_extract/pdf_search scoped
 	 *  to this per-job temp dir — PDFs from the web, read page-level. The
@@ -98,11 +101,12 @@ export interface ResearcherRunOptions {
 export async function runResearcherAgent(prompt: string, opts: ResearcherRunOptions = {}): Promise<string> {
 	const tools = Object.values(createWebTools(opts.search ?? (() => null), opts.webFallbacks));
 	if (opts.pdfDir) tools.push(...Object.values(createPdfReadTools(opts.pdfDir)));
+	if (opts.coding) tools.push(...Object.values(opts.coding));
 	const { text } = await runSubagent(tools, {
 		role: "researcher",
 		prompt,
 		engine: opts.engine,
-		systemPrompt: INSTRUCTIONS,
+		systemPrompt: opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE}` : INSTRUCTIONS,
 		abortSignal: opts.abortSignal,
 		onUsage: opts.onUsage,
 		onToolStart: opts.onToolStart,
