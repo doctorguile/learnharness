@@ -45,12 +45,19 @@ export function isSearchEngineId(value: unknown): value is SearchEngineId {
 	return SEARCH_ENGINES.some((engine) => engine.id === value);
 }
 
+/** Keyless fallback engines (src/agent/tools/web-keyless.ts): tried by the
+ *  web_search tool when the keyed engine is absent, fails or finds nothing.
+ *  Not user-selectable — never stored in settings. */
+export type KeylessSearchEngineId = "exa-mcp" | "duckduckgo" | "surf";
+
 /** A live search engine: an id (for status/labels) + one operation. The
  *  adapters own their wire protocol (fetch, timeouts, error mapping) —
  *  callers see only this. Adapters can use the tool's signal to cancel
- *  transport work. `search` throws on failure; the tool catches and reports. */
+ *  transport work (and let the tool layer stop a slow engine so the next
+ *  fallback still fits in the tool's time budget). `search` throws on failure;
+ *  the tool catches and reports. */
 export interface SearchProvider {
-	id: SearchEngineId;
+	id: SearchEngineId | KeylessSearchEngineId;
 	search(query: string, count: number, signal?: AbortSignal): Promise<SearchHit[]>;
 }
 
