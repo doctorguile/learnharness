@@ -297,7 +297,7 @@ test("cancelled queued tasks never run a factory or engine, and timeout detaches
 test("explicit empty prompts are retained, long lifetimes are not truncated by Node timers, and synchronous deadline overrun cannot succeed", async t => {
 	const f = fixture(t); f.register();
 	const long = f.service.start("worker", options({ prompt: "", timeoutMs: 2147483648 }));
-	assert.equal(long.messages[0]?.content, ""); f.service.cancel(long.id); assert.equal((await f.service.wait(long.id)).status, "cancelled");
+	assert.equal((long.messages[0] as { content?: unknown } | undefined)?.content, ""); f.service.cancel(long.id); assert.equal((await f.service.wait(long.id)).status, "cancelled");
 	const original = Date.now; let clock = original();
 	t.mock.method(Date, "now", () => clock);
 	const slow = fixture(t); slow.register({ validateResult() { clock += 1000; } });

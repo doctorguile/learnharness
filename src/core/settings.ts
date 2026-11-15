@@ -342,6 +342,10 @@ export const ROLE_SLOT: Readonly<Record<ModelRole, ModelSlotName>> = {
 	visualMaker: "vision",
 	pdfReader: "vision",
 	sideQuestion: "strong", // the conversation chain, like prober/teacher (resolveSideQuestionSpec)
+	// The lab worker (code & shell wave, 2026-11): writes and runs code —
+	// the strong tier, like the conversation pair. Not a BackgroundModelRole
+	// (no per-role override row), same as pdfReader.
+	labRunner: "strong",
 };
 
 /** General settings — app-level behavior. Version DISPLAY and plans login
@@ -382,6 +386,11 @@ export interface AgentSettings {
 	 *  tool-toggles map. Absent = enabled (the toggle discipline); the
 	 *  effective gate composes graph.enabled AND this switch. */
 	graphTools?: { enabled?: boolean };
+	/** Code & shell (2026-11, owner): bash / write / edit for every role and
+	 *  the lab job. ON by default (owner: "default on unless I change it");
+	 *  `enabled: false` turns it off. Its own subsection, not the tool-
+	 *  toggles map: it gates a whole capability across all registries. */
+	shell?: { enabled?: boolean };
 	/** System-prompt override SWITCHES keyed by segment path (absent key =
 	 *  off). Switch-on requires the override file to exist (enforced by the
 	 *  route); the switch is explicit so users keep a file on disk but run
@@ -785,6 +794,13 @@ function sanitizeAgent(raw: Record<string, unknown>): AgentSettings {
 	if (raw.fileAccess !== undefined) {
 		const parsed = parseFileAccessSettings(raw.fileAccess);
 		out.fileAccess = parsed.ok ? parsed.settings : { restricted: true, folders: [] };
+	}
+	// Code & shell: same lenient read side (a bad shape drops the key and
+	// the default ON resumes).
+	if (raw.shell !== null && typeof raw.shell === "object" && !Array.isArray(raw.shell)) {
+		const enabled = (raw.shell as Record<string, unknown>).enabled;
+		if (enabled === undefined) out.shell = {};
+		else if (typeof enabled === "boolean") out.shell = { enabled };
 	}
 	return out;
 }

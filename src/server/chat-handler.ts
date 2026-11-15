@@ -38,6 +38,7 @@ import { preparePluginQuestionSubmission, reconcilePluginQuestionCompatibility, 
 import { searchAvailable, searchProvider, webFallbacks } from "./search.ts";
 import { prepareSubmissionImages, prepareSubmissionImageChannels, prepareProblemSubmissionImageChannels, submissionImagePolicyKey } from "./submission-images.ts";
 import { preparePluginProblemSubmission, requirePluginProblemTarget, type ProblemTypeResolver } from "./plugin-problems.ts";
+import { codingToolsFor } from "./coding.ts";
 import { providerKeyPresent } from "./keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "../core/contracts/claude-code.ts";
 import {
@@ -132,6 +133,9 @@ const jobRunner = createJobRunner({
 	// Jina page readers when the keyed engine or direct fetch fails.
 	// LH_WEB_FALLBACK=off turns the keyless engines off.
 	webFallbacks,
+	// Code & shell (owner, 2026-11): every worker gets bash / write / edit
+	// for its chat's lab folder while agent.shell is on (read per job).
+	codingToolsFor,
 });
 /** The app's ONE extraction pipeline instance — both front doors share it:
  *  quiz-triggered session runs (turn-service) and notes imports
@@ -735,6 +739,9 @@ export async function handleChatInput(
 	// split, no plan/question/job tools; the whole registry is
 	// problem + conclude. buildAgent stays honored (the test seam is
 	// uniform across kinds).
+	// Code & shell (owner, 2026-11): bash / write / edit for this chat when
+	// agent.shell is on (default) — every role gets the same set.
+	const coding = codingToolsFor(chatId);
 	const constructed: TeachingAgent = buildAgent
 		? buildAgent({ ...agentOpts, teaching })
 		: record.kind === "practice"
@@ -758,6 +765,8 @@ export async function handleChatInput(
 							searchAvailable,
 						},
 						...(graphToolsEnabled(effective) ? { graph: { chatStore: stores.chatStore, graphStore: stores.graphStore } } : {}),
+						// Code & shell (owner, 2026-11): present = agent.shell on.
+						...(coding ? { coding } : {}),
 					},
 					agentOpts,
 				)
@@ -771,6 +780,7 @@ export async function handleChatInput(
 						// The registry drop's signal (2026-09-20): no live engine
 						// = no research tool in the teacher's registry.
 						searchAvailable,
+						...(coding ? { coding } : {}),
 					},
 					agentOpts,
 				)
@@ -789,6 +799,7 @@ export async function handleChatInput(
 						// knowledge graph through tools when the gate opens —
 						// graph master switch AND the agent.graphTools toggle.
 						...(graphToolsEnabled(effective) ? { graphStore: stores.graphStore } : {}),
+						...(coding ? { coding } : {}),
 					},
 					agentOpts,
 				);

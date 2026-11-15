@@ -1,3 +1,5 @@
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Message, ToolResultMessage, Usage, Tool } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
@@ -72,6 +74,9 @@ export interface PdfReaderOptions {
 	onActivity?: (line: string) => void;
 	headless?: HeadlessApi;
 	maxIterations?: number;
+	/** Code & shell (2026-11): bash / write / edit, executed by this loop
+	 *  by name (runExtraTool). Absent = the setting is off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
@@ -188,7 +193,8 @@ export async function runPdfReaderAgent(
 	// runs browser-free; text tools always worked without one.
 
 	const tools = createPdfTools(pdfPath);
-	const toolDeclarations = Object.values(tools);
+	const toolDeclarations = [...Object.values(tools), ...Object.values(opts.coding ?? {})];
+	const systemPrompt = opts.coding ? `${INSTRUCTIONS}\n\n${WORKER_CODING_NOTE}` : INSTRUCTIONS;
 	const engine = opts.engine ?? piEngineFor("pdfReader");
 	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
 	// factory pin to consult (engine.level is the resolved/clamped value).
@@ -218,7 +224,7 @@ export async function runPdfReaderAgent(
 		for (let iteration = 0; iteration < maxIterations; iteration++) {
 			const result = await streamOnce(
 				streamEngine,
-				INSTRUCTIONS,
+				systemPrompt,
 				messages,
 				toolDeclarations,
 				sessionId,
@@ -323,7 +329,9 @@ export async function runPdfReaderAgent(
 							);
 						}
 					} else {
-						toolResults.push(toolText(call.id, call.name, `ERROR: unknown tool "${call.name}"`));
+						const extra = await runExtraTool(opts.coding, call, opts.abortSignal);
+						if (extra) opts.onActivity?.(call.name);
+						toolResults.push(extra ?? toolText(call.id, call.name, `ERROR: unknown tool "${call.name}"`));
 					}
 				} catch (err) {
 					const msg = err instanceof Error ? err.message : String(err);

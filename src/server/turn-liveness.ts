@@ -95,6 +95,14 @@ export function handoffTurn(chatId: string, owner: object): boolean {
 	return true;
 }
 
+/** Refresh a running turn's timestamp (code & shell, 2026-11): a long bash
+ * command calls this every minute, so the MAX_TURN_MS leak guard never
+ * evicts a turn that is busy, only one that is stuck. No-op when no turn
+ * is running (job workers share the call). Event-free, like eviction. */
+export function touchTurn(chatId: string): void {
+	if (inFlight.has(chatId)) inFlight.set(chatId, Date.now());
+}
+
 /** True while the chat's turn is in flight; lazily evicts stale entries.
  * The eviction path is DELIBERATELY event-free: it is a leak guard for a
  * turn whose onFinish never fired (itself pathological), it runs lazily

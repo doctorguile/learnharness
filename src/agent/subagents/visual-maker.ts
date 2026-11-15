@@ -1,3 +1,5 @@
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { runExtraTool, WORKER_CODING_NOTE } from "../tools/coding.ts";
 import { randomUUID } from "node:crypto";
 import type { AssistantMessage, Message, Tool, ToolResultMessage, Usage } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
@@ -64,6 +66,9 @@ export interface VisualMakerOptions {
 	/** Money channel: one call per loop iteration (streamSimple), folded
 	 * into JobRecord.usage. */
 	onUsage?: (usage: Usage) => void;
+	/** Code & shell (2026-11): bash / write / edit, executed by this loop
+	 *  by name (runExtraTool). Absent = the setting is off. */
+	coding?: Record<string, AgentTool<any>>;
 	/** Debug: raw provider-event recording key (LH_PROVIDER_EVENTS=1). */
 	chatId?: string;
 }
@@ -172,7 +177,7 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	}
 
 	const tools = createVisualTools();
-	const toolDeclarations = Object.values(tools);
+	const toolDeclarations = [...Object.values(tools), ...Object.values(opts.coding ?? {})];
 	const engine = opts.engine ?? piEngineFor("visualMaker");
 	// BYOK (owner, 2026-09-22): the level rides the injected engine — no
 	// factory pin to consult (engine.level is the resolved/clamped value).
@@ -181,7 +186,8 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 	const capture = createBackgroundCapture({ role: "visualMaker", runId: sessionId, sourceId: opts.chatId });
 	const streamEngine = { ...engine, streamFn: backgroundCaptureStream(workerRequestStream(engine.streamFn), capture) };
 	const learnerImage = input.image;
-	const systemPrompt = learnerImage ? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}` : INSTRUCTIONS;
+	const basePrompt = learnerImage ? `${INSTRUCTIONS}\n\n${IMAGE_INSTRUCTIONS}` : INSTRUCTIONS;
+	const systemPrompt = opts.coding ? `${basePrompt}\n\n${WORKER_CODING_NOTE}` : basePrompt;
 	const prompt = [
 		learnerImage
 			? "Brief for ONE annotated image (from the teacher, verbatim — it is everything you know):"
@@ -359,7 +365,13 @@ export async function runVisualMaker(input: VisualMakerInput, opts: VisualMakerO
 						toolResults.push(toolText(call.id, call.name, `RENDER ERROR (the SVG may be malformed): ${msg}. Fix it with write_svg and render again.`));
 					}
 				} else {
-					toolResults.push(toolText(call.id, call.name, `ERROR: unknown tool "${call.name}". Use write_svg, edit_svg, or render_svg.`));
+					const extra = await runExtraTool(opts.coding, call, opts.abortSignal);
+					if (extra) {
+						opts.onActivity?.(call.name);
+						toolResults.push(extra);
+					} else {
+						toolResults.push(toolText(call.id, call.name, `ERROR: unknown tool "${call.name}". Use write_svg, edit_svg, or render_svg.`));
+					}
 				}
 			}
 			// Message order: assistant tool-calls → tool results → render image.

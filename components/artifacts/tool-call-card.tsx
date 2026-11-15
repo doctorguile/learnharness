@@ -32,6 +32,8 @@ function headlineArg(tool: string, input: unknown): string {
 		const p = typeof inp.path === "string" && inp.path.length > 0 ? inp.path : "~";
 		return p;
 	}
+	if (tool === "bash" && typeof inp.command === "string") return firstLine(inp.command);
+	if ((tool === "write" || tool === "edit") && typeof inp.path === "string") return inp.path;
 	if (typeof inp.pattern === "string") return inp.pattern;
 	// list_propositions: the session id is the call's subject — the
 	// collapsed line reads "list_propositions chat_…". Shown as given
@@ -40,6 +42,13 @@ function headlineArg(tool: string, input: unknown): string {
 		return inp.session;
 	}
 	return "";
+}
+
+/** One line of a (maybe multi-line) command, shortened for the headline. */
+function firstLine(text: string): string {
+	const line = text.split("\n")[0] ?? "";
+	const more = text.includes("\n") ? " …" : "";
+	return line.length > 80 ? `${line.slice(0, 80)}…` : `${line}${more}`;
 }
 
 /** Render a tool result body: plain strings verbatim, image-bearing read

@@ -185,6 +185,7 @@ describe("the source-derived segment list", () => {
 				"shared/20-question-tools.md",
 				"shared/25-confidence.md",
 				"shared/30-learner-files.md",
+				"shared/35-grounding.md",
 				"shared/35-side-conversations.md",
 				"shared/40-formatting.md",
 			],
@@ -207,6 +208,11 @@ describe("the source-derived segment list", () => {
 		assert.equal(prober.some((s) => s.path === "shared/10-voice.md" && s.shared), true);
 		assert.equal(teacher.some((s) => s.path === "shared/10-voice.md" && s.shared), true);
 		assert.equal(prober.some((s) => s.path === "shared/15-accuracy.md" && s.shared), true);
+		// Code & shell grounding (owner, 2026-11): every role, practice too.
+		const practice = effectivePromptSegments("practice", {});
+		for (const agent of [prober, teacher, practice]) {
+			assert.equal(agent.some((s) => s.path === "shared/35-grounding.md" && s.shared), true);
+		}
 		// Tool MECHANICS are shared; question METHODOLOGY is phase-owned.
 		assert.equal(prober.some((s) => s.path.startsWith("teacher/")), false);
 		assert.equal(teacher.some((s) => s.path.startsWith("prober/")), false);
@@ -421,7 +427,7 @@ describe("Practice settings API and effective prompt loading", () => {
 		}
 		assert.deepEqual(view.practice.map((s: { path: string }) => s.path), [
 			"practice/00-base.md", "practice/10-doctrine.md",
-			"shared/10-voice.md", "shared/15-accuracy.md", "shared/16-mental-model.md", "shared/35-side-conversations.md", "shared/40-formatting.md",
+			"shared/10-voice.md", "shared/15-accuracy.md", "shared/16-mental-model.md", "shared/35-grounding.md", "shared/35-side-conversations.md", "shared/40-formatting.md",
 		]);
 		assert.ok(!view.practice.some((s: { path: string }) => s.path === "system-prompt.md"));
 	});

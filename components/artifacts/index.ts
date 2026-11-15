@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { ArtifactPartProps } from "@/src/core";
 import { DemoCard } from "@/components/artifacts/demo-card";
-import { JobCard, PdfJobCard } from "@/components/artifacts/job-card";
+import { JobCard, LabJobCard, PdfJobCard } from "@/components/artifacts/job-card";
 import { VisualCard } from "@/components/artifacts/visual-card";
 import { ImageCard } from "@/components/artifacts/image-card";
 import { ProbeDoneCard } from "@/components/artifacts/probe-done-card";
@@ -53,4 +53,12 @@ export const artifactRenderers: Record<string, ComponentType<ArtifactPartProps>>
 	// discipline (their results are pre-formatted strings too).
 	list_sessions: ToolCallCard,
 	list_propositions: ToolCallCard,
+	// Code & shell (owner, 2026-11): the same quiet expandable card for
+	// bash / write / edit (headline: the command or the path), and the lab
+	// dispatch box. While a command runs, chat.tsx shows the live card
+	// (spinner) — Esc aborts the turn and kills the command.
+	bash: ToolCallCard,
+	write: ToolCallCard,
+	edit: ToolCallCard,
+	lab: LabJobCard,
 };

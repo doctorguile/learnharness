@@ -13,7 +13,7 @@ import { newHandoffMessage } from "../native-messages.ts";
 
 // ─── Async sub-agent jobs (docs/archive/vision.md §2.5; docs/archive/plan.md Wave 0 protocol) ────────────
 
-export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf";
+export type BuiltinJobKind = "research" | "demo" | "visual" | "pdf" | "lab";
 export type JobKind = BuiltinJobKind | "plugin";
 export function isBuiltinJobKind(kind: JobKind): kind is BuiltinJobKind {
 	return kind !== "plugin";
@@ -28,7 +28,7 @@ export interface PluginJobMetadata {
 	input?: unknown;
 	label?: string;
 }
-export type JobResult = ResearchResult | DemoResult | VisualResult | PdfResult | PluginBackgroundResult;
+export type JobResult = SubagentResult | PluginBackgroundResult;
 export type JobStatus = "running" | "done" | "error";
 
 export interface JobRecord {
@@ -283,6 +283,24 @@ export interface PdfResult {
 	pagesConsulted: number[];
 }
 
+/** The lab job's dispatch input (code & shell wave, 2026-11). */
+export interface LabToolInput {
+	/** What to find out by running things — one specific question. */
+	question: string;
+	/** Why the lesson needs it (focuses the brief). */
+	context?: string;
+}
+
+/** The lab worker's result: a brief with the exact commands it ran and
+ *  their real output. Failure shape: /^Lab failed:/i (mirrors research). */
+export interface LabResult {
+	question: string;
+	brief: string;
+}
+
+/** Every sub-agent result shape (the steer payload union). */
+export type SubagentResult = ResearchResult | DemoResult | VisualResult | PdfResult | LabResult;
+
 // ─── Sub-agent steer messages (THE ASYNC PROTOCOL §3–4) ─────────────────────
 //
 // Wave B (owner-approved 2026-09-26): steers are NATIVE record messages —
@@ -364,6 +382,10 @@ export function isSubagentFailure(
 		const r = result as PdfResult;
 		return /^PDF failed:/i.test(r.brief);
 	}
+	if (kind === "lab") {
+		const r = result as LabResult;
+		return /^Lab failed:/i.test(r.brief);
+	}
 	const r = result as VisualResult;
 	return typeof r.svg !== "string" || r.svg.length === 0;
 }
@@ -380,10 +402,14 @@ function steerText(kind: JobKind, result: JobResult): string {
 			}. Fall back to explaining in prose; if the brief was the problem, re-call demo with a tighter one.`;
 		if (kind === "pdf")
 			return `${(result as PdfResult).brief}\n\nContinue with what you can establish from the session and flag the gap to the learner.`;
+		if (kind === "lab")
+			return `${(result as LabResult).brief}\n\nContinue with what you can establish and flag the uncertainty to the learner.`;
 		return `The figure could not be made: ${(result as VisualResult).notes ?? "unknown reason"}. Fall back to prose or mermaid, or re-call visual with a tighter brief.`;
 	}
 	if (kind === "research")
 		return `Research complete — the researcher's full brief follows. Weave it into the lesson and cite its sources when you use its findings:\n\n${(result as ResearchResult).brief}`;
+	if (kind === "lab")
+		return `Lab run complete — the lab worker's brief follows, with the exact commands it ran and their real output. Teach from that output, not from memory; show the learner the commands and output that matter:\n\n${(result as LabResult).brief}`;
 	if (kind === "pdf")
 		return `PDF reading complete — the reader's brief on "${(result as PdfResult).path}" follows, with page citations. Weave it into the lesson and cite pages when you use it:\n\n${(result as PdfResult).brief}`;
 	if (kind === "demo")
@@ -463,6 +489,8 @@ function abortText(kind: JobKind): string {
 		return "Research aborted — the learner aborted the research job, so no brief is coming. Acknowledge it in one line and continue teaching without it (or offer to re-dispatch it).";
 	if (kind === "demo")
 		return "The demo job was aborted by the learner — no demo is coming. Acknowledge it in one line and teach the topic in prose instead (a re-dispatch is fine if the learner wants it).";
+	if (kind === "lab")
+		return "The lab job was aborted by the learner — no lab brief is coming. Acknowledge it in one line and continue without it (a re-dispatch is fine if the learner wants it).";
 	if (kind === "pdf")
 		return "The PDF reading job was aborted by the learner — no brief is coming. Acknowledge it in one line and continue without it (a re-dispatch is fine if the learner wants it).";
 	return "The figure job was aborted by the learner — no figure is coming. Acknowledge it in one line and teach without it (a re-dispatch is fine if the learner wants it).";

@@ -186,6 +186,13 @@ export function composeGraphTools(agent: AgentSettings | undefined, on: boolean)
 	return { ...agent, graphTools: { enabled: on } };
 }
 
+/** Compose the code & shell switch (2026-11, owner): its own key in the
+ *  agent section (agent.shell). Absent = ON; the write is explicit either
+ *  way. Pure — exported for tests. */
+export function composeShell(agent: AgentSettings | undefined, on: boolean): AgentSettings {
+	return { ...agent, shell: { enabled: on } };
+}
+
 /** Compose: one slot's model/thinking override. Empty model = absent
  *  override (Default — falls to the factory pin); empty thinking = the
  *  tier keeps its resolved thinking budget. Per-field independence, same
@@ -853,6 +860,22 @@ export function AgentSection({
 						</SettingsRow>
 					);
 				})()}
+				{/* Code & shell (owner, 2026-11): bash / write / edit for every
+				    role + the lab job. ON by default (absent = on); turning
+				    it off removes the tools from every agent on the next turn
+				    or job. The hint says the plain truth: commands run on
+				    this Mac with the user's permissions. */}
+				<SettingsRow
+					label="Code & shell"
+					hint="Lets every agent write and run code and commands on this Mac, with your permissions"
+					testid="shell-tools-row"
+				>
+					<Toggle
+						checked={agent?.shell?.enabled ?? true}
+						label="code and shell"
+						onChange={(on) => onSectionChange(composeShell(agent, on))}
+					/>
+				</SettingsRow>
 				{/* The quizzing mechanic (owner 2026-09-27): segmented — exactly one
 				    of Multiple choice / Free recall is active; the choice swaps which
 				    quizzing tool BOTH agents carry (prober checks + teach checks).

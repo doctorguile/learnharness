@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIcon, BotIcon, FileTextIcon, PenToolIcon, PlayIcon, SearchIcon, SquareIcon, WaypointsIcon } from "lucide-react";
+import { ActivityIcon, BotIcon, FileTextIcon, FlaskConicalIcon, PenToolIcon, PlayIcon, SearchIcon, SquareIcon, WaypointsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CallUsage, JobKind, JobRecord } from "@/src/core";
 import { isModelsRefusal, isProviderKeyRefusal, subscriptionLabel, subscriptionLabels } from "@/src/core";
@@ -316,6 +316,7 @@ const KIND_ICON: Record<JobKind, typeof SearchIcon> = {
 	visual: PenToolIcon,
 	pdf: FileTextIcon, // sources v0 — type-forced entry (JobKind grew "pdf")
 	plugin: BotIcon,
+	lab: FlaskConicalIcon, // code & shell (2026-11)
 };
 
 /** Abort states per blob id: pending (fired) / failed (backend absent). */
@@ -436,7 +437,9 @@ function ActivityBlobRow({
 							? "PDF reader"
 							: blob.jobKind === "plugin"
 								? "Plugin worker"
-								: "Sub-agent";
+								: blob.jobKind === "lab"
+									? "Lab agent"
+									: "Sub-agent";
 	return (
 		<div
 			data-testid={`activity-blob-${blob.process}`}

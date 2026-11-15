@@ -88,6 +88,9 @@ export interface EffectiveSettings {
 		/** Prober graph tools (wave 7): passthrough delta as stored —
 		 * absent/undefined enabled = ON; consumers use graphToolsEnabled. */
 		graphTools: { enabled?: boolean };
+		/** Code & shell: passthrough delta — absent enabled = ON; consumers
+		 *  use shellToolsEnabled. */
+		shell: { enabled?: boolean };
 	};
 	/** The resolved strong/cheap/vision slots: each tier's concrete model or
 	 *  NULL when the tier holds no model (no factory floor — BYOK all the
@@ -208,6 +211,7 @@ export function resolveSettings(record: UserSettings | null): EffectiveSettings 
 			prompts: agent.prompts ?? {},
 			search: agent.search ?? {},
 			graphTools: agent.graphTools ?? {},
+			shell: agent.shell ?? {},
 		},
 		models: {
 			strong: resolveSlot(modelsSection.strong),
@@ -286,6 +290,12 @@ export function graphToolsEnabled(effective: {
 	agent: { graphTools: { enabled?: boolean } };
 }): boolean {
 	return effective.graph.enabled && (effective.agent.graphTools.enabled ?? true);
+}
+
+/** The CODE & SHELL gate (2026-11, owner): bash / write / edit in every
+ *  role + the lab job. Absent = ON; only an explicit false turns it off. */
+export function shellToolsEnabled(effective: { agent: { shell: { enabled?: boolean } } }): boolean {
+	return effective.agent.shell.enabled ?? true;
 }
 
 

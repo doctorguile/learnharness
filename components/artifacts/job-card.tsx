@@ -2,7 +2,7 @@
 
 import { DispatchCard } from "@/components/artifacts/dispatch-card";
 import { MessageResponse } from "@/components/ai-elements/message";
-import { isWebSourceUrl, type ArtifactPartProps, type PdfResult, type ResearchResult } from "@/src/core";
+import { isWebSourceUrl, type ArtifactPartProps, type LabResult, type PdfResult, type ResearchResult } from "@/src/core";
 
 /**
  * The research tool-call box (contracts.ts "THE ASYNC PROTOCOL" §4).
@@ -27,6 +27,12 @@ export function JobCard({ part }: ArtifactPartProps) {
 export function PdfJobCard({ part }: ArtifactPartProps) {
 	if (part.state !== "output-available") return null;
 	return <DispatchCard toolCallId={part.toolCallId} kind="pdf" />;
+}
+
+/** The lab dispatch box (code & shell, 2026-11) — same idiom as JobCard. */
+export function LabJobCard({ part }: ArtifactPartProps) {
+	if (part.state !== "output-available") return null;
+	return <DispatchCard toolCallId={part.toolCallId} kind="lab" />;
 }
 
 /**
@@ -119,6 +125,34 @@ export function ResearchBriefCard({ output }: { output: unknown }) {
 					</ul>
 				</div>
 			)}
+		</div>
+	);
+}
+
+/**
+ * The lab brief (code & shell, 2026-11): the worker's markdown — Summary,
+ * Commands run (exact commands + real output), Findings, Gaps. Exported:
+ * the steer card renders it under the lab-complete badge.
+ */
+export function LabBriefCard({ output }: { output: unknown }) {
+	const result = output as LabResult | undefined;
+	if (!result || typeof result.brief !== "string") {
+		return (
+			<div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+				The lab run completed, but the result could not be displayed.
+			</div>
+		);
+	}
+	const failed = /^Lab failed:/i.test(result.brief);
+	return (
+		<div className="rounded-xl border bg-card p-4 text-card-foreground" data-testid="lab-brief-card">
+			<div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				Lab brief
+				{failed && <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-500">failed</span>}
+			</div>
+			<div className="text-sm [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
+				<MessageResponse>{result.brief}</MessageResponse>
+			</div>
 		</div>
 	);
 }

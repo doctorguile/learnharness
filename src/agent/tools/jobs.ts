@@ -24,7 +24,10 @@ export interface JobToolContext {
 	/** Fire the background runner for a fresh job — fire-and-forget. The
 	 *  input rides along because the spawn happens MID-STREAM, before
 	 *  onFinish persists the tool part — a transcript scan would race it. */
-	spawn: (job: JobRecord, input: ResearchInput | DemoInput | VisualInput | PdfInput) => void;
+	spawn: (job: JobRecord, input: JobInput) => void;
+	/** Code & shell (2026-11): true = the `lab` dispatch tool is registered
+	 *  (the composition root sets it from agent.shell.enabled). */
+	lab?: boolean;
 	/** Search-provider availability, retained for existing composition seams.
 	 *  Research dispatch does not depend on it: web_fetch is keyless and
 	 *  web_search reports a missing provider as a recoverable tool result. */
@@ -76,6 +79,18 @@ export const pdfInputSchema = Type.Object({
 	}),
 });
 
+export const labInputSchema = Type.Object({
+	question: Type.String({
+		description:
+			"What to find out by RUNNING things — one specific question, e.g. 'What does `kubectl get pods -o wide` show for the " +
+			"kube-system namespace?' or 'Does Python's sorted() keep equal elements in order? Prove it with code.' " +
+			"The lab worker sees nothing else of the lesson.",
+	}),
+	context: Type.Optional(
+		Type.String({ description: "Why the lesson needs it — focuses the brief. One or two sentences." }),
+	),
+});
+
 /**
  * The per-call dispatch: create the job (idempotent by toolCallId), fire the
  * runner, and return the ack. Shared by all three tools — only kind differs.
@@ -85,7 +100,7 @@ function dispatch(
 	kind: JobRecord["kind"],
 	toolCallId: string,
 	ack: string,
-	input: ResearchInput | DemoInput | VisualInput | PdfInput,
+	input: JobInput,
 ): string {
 	const existing = ctx.jobStore.findJobByToolCallId(ctx.chatId, toolCallId);
 	const job = existing ?? ctx.jobStore.createJob({ kind, chatId: ctx.chatId, toolCallId, input });
@@ -105,6 +120,10 @@ const VISUAL_ACK =
 const PDF_ACK =
 	"This call is fire-and-forget: continue your turn and keep teaching — do not wait, poll, or mention waiting. " +
 	"The document brief arrives as a new message when ready; weave it into the lesson and cite its pages.";
+
+const LAB_ACK =
+	"This call is fire-and-forget: continue your turn and keep teaching — do not wait, poll, or mention waiting. " +
+	"The lab brief (exact commands and their real output) arrives as a new message when ready; teach from that output.";
 
 const RESEARCH_DESCRIPTION =
 	"Dispatch a background web-research agent: fact verification, current data, or niche specifics you are not certain about. " +
@@ -130,6 +149,13 @@ const PDF_DESCRIPTION =
 	"and you need its CONTENT for the lesson. The call is ASYNC and fire-and-forget — it resolves immediately and your turn " +
 	"continues; the brief arrives later as a new message. For quick looks at plain text or image files, use the read tool " +
 	"directly instead of dispatching. Local PDF paths follow File access settings; use ls to discover allowed folders.";
+
+const LAB_DESCRIPTION =
+	"Dispatch a background lab worker that WRITES and RUNS code and shell commands (bash, write, edit) to find out what is " +
+	"actually true: how code behaves, what a CLI prints, whether a claim holds. Use it for longer work — installs, builds, " +
+	"test runs, multi-step experiments — so the lesson is not blocked; for a quick check, run bash yourself. " +
+	"The call is ASYNC and fire-and-forget — it resolves immediately and your turn continues; the brief, with the exact " +
+	"commands and their real output, arrives later as a new message.";
 
 /**
  * Per-request job tool registry: each tool closes over the composition root's
@@ -182,6 +208,17 @@ export function jobTools(ctx: JobToolContext): Record<string, AgentTool<any>> {
 				return dispatch(ctx, "pdf", toolCallId, PDF_ACK, input);
 			}),
 		},
+		...(ctx.lab
+			? {
+					lab: {
+						name: "lab",
+						label: "lab",
+						description: LAB_DESCRIPTION,
+						parameters: labInputSchema,
+						execute: serverExecute("lab", labInputSchema, (input, { toolCallId }) => dispatch(ctx, "lab", toolCallId, LAB_ACK, input)),
+					} satisfies AgentTool<typeof labInputSchema>,
+				}
+			: {}),
 	};
 }
 
@@ -189,3 +226,6 @@ export type ResearchInput = Static<typeof researchInputSchema>;
 export type DemoInput = Static<typeof demoInputSchema>;
 export type VisualInput = Static<typeof visualInputSchema>;
 export type PdfInput = Static<typeof pdfInputSchema>;
+export type LabInput = Static<typeof labInputSchema>;
+/** Every dispatch input (the spawn seam's union). */
+export type JobInput = ResearchInput | DemoInput | VisualInput | PdfInput | LabInput;

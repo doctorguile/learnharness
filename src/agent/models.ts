@@ -1,8 +1,11 @@
 import {
 	clampThinkingLevel,
+	createAssistantMessageEventStream,
 	createModels,
 	getSupportedThinkingLevels,
 	type Api,
+	type AssistantMessage,
+	type AssistantMessageEventStream,
 	type CacheRetention,
 	type Model,
 	type Models,
@@ -163,6 +166,14 @@ export function piEngineForSpec(spec: ResolvedModelSpec, background: boolean | (
 		// = off on pi-ai's scale). Built-ins keep the factory clamp; custom
 		// requests re-resolve thinking against their current metadata below.
 		streamFn: (requestModel, context, options) => {
+			// An already-aborted signal never reaches the provider (code & shell,
+			// 2026-11). After the learner aborts a running tool (Esc on a long
+			// bash command), pi's loop still makes one more model call with the
+			// aborted signal. pi-ai's lazyStream labels that setup failure
+			// stopReason "error" ("This operation was aborted" — reproduced on
+			// the anthropic-messages route), so the chat showed "Something went
+			// wrong" instead of a clean abort. Answer "aborted" ourselves.
+			if (options?.signal?.aborted) return abortedStream(requestModel);
 			// Read the slot preference for every operation, not just engine creation.
 			// Unset adds NOTHING: native defaults/env and explicit caller options survive.
 			const retention = cacheRetention?.();
@@ -201,4 +212,31 @@ export function piEngineFor(role: ModelRole): PiEngine {
 	throw new Error(
 		`no configured model for role "${role}" — set your model slots (settings → models)`,
 	);
+}
+
+/** A stream that ends at once as an abort (stopReason "aborted"), with
+ *  zero usage — no provider request is made. */
+function abortedStream(model: Model<Api>): AssistantMessageEventStream {
+	const stream = createAssistantMessageEventStream();
+	const message: AssistantMessage = {
+		role: "assistant",
+		content: [],
+		api: model.api,
+		provider: model.provider,
+		model: model.id,
+		usage: {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		},
+		stopReason: "aborted",
+		errorMessage: "Operation aborted",
+		timestamp: Date.now(),
+	};
+	stream.push({ type: "error", reason: "aborted", error: message });
+	stream.end();
+	return stream;
 }

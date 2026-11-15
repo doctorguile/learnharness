@@ -1,11 +1,11 @@
 "use client";
 
 import { CircleX } from "lucide-react";
-import type { PdfResult, ResearchResult, SubagentArtifactData } from "@/src/core";
+import type { LabResult, PdfResult, ResearchResult, SubagentArtifactData } from "@/src/core";
 import type { LhViewMessage, PluginBackgroundResult, SubagentResultMeta } from "@/src/core";
 import { isSubagentFailure } from "@/src/core";
 import { DemoOutputCard } from "@/components/artifacts/demo-card";
-import { PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card";
+import { LabBriefCard, PdfBriefCard, ResearchBriefCard } from "@/components/artifacts/job-card";
 import { VisualOutputCard } from "@/components/artifacts/visual-card";
 import { PluginWorkerCard } from "@/components/artifacts/plugin-worker-card";
 import { WorkerResultDetails } from "@/components/artifacts/worker-result-presentation";
@@ -71,6 +71,12 @@ export function SubagentSteerCard({ message }: { message: LhViewMessage }) {
 			) : (
 				<PdfCompleteBadge result={data.result as PdfResult} />
 			);
+		case "lab":
+			return isSubagentFailure("lab", data.result as LabResult) ? (
+				<LabBriefCard output={data.result} />
+			) : (
+				<LabCompleteBadge result={data.result as LabResult} />
+			);
 		case "demo":
 			return <DemoOutputCard output={data.result} messageId={message.id} initialInverted={data.ui?.inverted ?? false} />;
 		case "visual":
@@ -88,6 +94,20 @@ function AbortedBadge({ kind }: { kind: string }) {
 			<span className="font-medium uppercase tracking-wide">{kind}</span>
 			<span>aborted by the learner</span>
 		</div>
+	);
+}
+
+/** Quiet one-liner for a finished lab run (code & shell, 2026-11): the
+ * teacher's wake turn teaches from it; the full brief (commands + output)
+ * is one click away. */
+function LabCompleteBadge({ result }: { result: LabResult }) {
+	return (
+		<WorkerResultDetails testId="lab-complete-badge" heading={<>
+				<span className="font-medium uppercase tracking-wide">Lab</span>
+				<span>run complete</span>
+			</>}>
+			<LabBriefCard output={result} />
+		</WorkerResultDetails>
 	);
 }
 
