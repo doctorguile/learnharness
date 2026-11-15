@@ -72,3 +72,5 @@ export { antigravityInstallationResponse } from "./antigravity.ts";
 // No import side effects; the boot sync lives in stores.ts.
 export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
+// The Anthropic-compatible endpoint (registers its source from keys.ts).
+export { anthropicCompatibleGet, anthropicCompatibleMutation } from "./anthropic-compatible-http.ts";

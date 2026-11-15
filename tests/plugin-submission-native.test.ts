@@ -263,7 +263,7 @@ test("steer HTTP route distinguishes stale replacements from the ordinary settle
 
 test("custom endpoint admission uses the existing effective-engine forced image policy, not sparse catalog input flags", async () => {
 	const entry = createProvider({ id: provider, models: [textModel], auth: { apiKey: { name: "fixture", resolve: async () => ({ auth: {} }) } }, api: { stream, streamSimple: stream } });
-	configureProviderSource({ isCustom: id => id === provider, sync: models => models.setProvider(entry) });
+	configureProviderSource({ owns: id => id === provider, sync: models => models.setProvider(entry) });
 	const engine = piEngineForSpec({ provider, id: "text" });
 	assert(engine.model.input.includes("image"));
 	assert.deepEqual(dimensions((await prepareSubmissionImages([image()], engine))![0]!), [2, 1]);
