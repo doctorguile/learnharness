@@ -50,6 +50,7 @@ export function resolveAppearance(delta: AppearanceSettings | undefined) {
 		background: delta?.background ?? f.background,
 		colors: delta?.colors ?? f.colors,
 		fontFamily: delta?.fontFamily ?? f.fontFamily,
+		proseFontWeight: delta?.proseFontWeight ?? f.proseFontWeight,
 		proseFontSize: delta?.proseFontSize ?? f.proseFontSize,
 		codeLigatures: delta?.codeLigatures ?? f.codeLigatures,
 		sessionNameSerif: delta?.sessionNameSerif ?? f.sessionNameSerif,
@@ -85,6 +86,7 @@ export function appearanceVars(
 	// The ONE documented reading-size variable (typography round 4): prose,
 	// inputs, and session titles all read it, so one setProperty moves them.
 	vars["--lh-prose-size"] = `${a.proseFontSize}px`;
+	vars["--lh-prose-weight"] = String(a.proseFontWeight);
 	// Code surfaces opt in to this token; never change prose or UI shaping.
 	// "normal" permits the font's behavior rather than forcing glyph joining.
 	vars["--lh-code-ligatures"] = a.codeLigatures ? "normal" : "none";

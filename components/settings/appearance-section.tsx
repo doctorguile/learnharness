@@ -33,18 +33,22 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+	composeFontWeight,
 	EXTRACTION_CHUNK_TOKENS_FLOOR,
+	formatWeightTrigger,
 	resolveSettings,
 	THEME_COLOR_KEYS,
+	weightsForFamily,
 	type AppearanceSettings,
 	type GraphSettings,
+	type InstalledFontFamily,
 	type ThemeColorKey,
 } from "@/src/core";
 import { MenuShell } from "@/components/menu-shell";
 import { useInteractionLayers } from "@/components/interaction-layers";
 import { Hint } from "@/components/ui/hint";
 import { BUNDLED_READING_FONTS, useAppearance } from "./appearance.tsx";
-import { FontMenuList } from "./model-menu";
+import { FontMenuList, FontWeightMenuList } from "./model-menu";
 import { ThemeCards } from "./theme-cards.tsx";
 import { CommitInput, SettingsMenuTrigger, SettingsRow, Toggle } from "./controls.tsx";
 
@@ -208,18 +212,46 @@ export function AppearanceSection({
 	// reproduced 2026-09-26) → the curated fallback; a list = the deduped
 	// families. enumEmpty distinguishes WHY it fell back, for the footer.
 	const [fontMenuOpen, setFontMenuOpen] = useState(false);
+	const [weightMenuOpen, setWeightMenuOpen] = useState(false);
+	const [installedCatalog, setInstalledCatalog] = useState<InstalledFontFamily[] | null>(null);
 	const [localFonts, setLocalFonts] = useState<string[] | null | undefined>(undefined);
 	const [enumEmpty, setEnumEmpty] = useState(false);
 	const menuAnchorRef = useRef<HTMLSpanElement>(null);
+	const weightAnchorRef = useRef<HTMLSpanElement>(null);
 	const interactions = useInteractionLayers();
 
-	// The enumeration runs INSIDE the trigger click — queryLocalFonts
-	// requires user activation, so it cannot be a mount effect. First
-	// open only: the families are cached for the section's life (font
-	// installs mid-dialog are not a case); ANY unavailable enumeration
-	// (absent / rejected / empty) falls back to the curated list rather
-	// than an empty picker.
+	const mergeFamilies = (installed: readonly string[]): string[] =>
+		[...new Set(installed.length ? [...installed, ...Object.keys(BUNDLED_READING_FONTS)] : [])]
+			.filter((f) => f !== DEFAULT_READING_FONT)
+			.sort((a, b) => a.localeCompare(b));
+
+	// Read installed OS fonts + per-family weights from the local server
+	// (/api/fonts). Works in both Electron (where Electron 44's
+	// window.queryLocalFonts() resolves to []) and localhost browsers.
+	useEffect(() => {
+		let cancelled = false;
+		fetch("/api/fonts")
+			.then((r) => (r.ok ? (r.json() as Promise<{ fonts?: InstalledFontFamily[] }>) : null))
+			.then((body) => {
+				if (cancelled) return;
+				const list = Array.isArray(body?.fonts) ? body.fonts : [];
+				if (list.length > 0) {
+					setInstalledCatalog(list);
+					setLocalFonts(mergeFamilies(list.map((f) => f.family)));
+					setEnumEmpty(false);
+				}
+			})
+			.catch(() => {
+				/* fall back to click-bound queryLocalFonts / curated list */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	// Secondary fallback inside the trigger click when /api/fonts returned nothing.
 	const openFontMenu = () => {
+		setWeightMenuOpen(false);
 		setFontMenuOpen((open) => {
 			if (!open && localFonts === undefined) {
 				const api = localFontsApi();
@@ -229,17 +261,8 @@ export function AppearanceSection({
 				} else {
 					void api()
 						.then((fonts) => {
-							const installed = fonts.map((f) => f.family);
-							// The bundled families join the installed ones (they
-							// render whether or not the OS has them), but only
-							// when the OS list was actually read.
-							const families = [...new Set(installed.length ? [...installed, ...Object.keys(BUNDLED_READING_FONTS)] : [])]
-								.filter((f) => f !== DEFAULT_READING_FONT)
-								.sort((a, b) => a.localeCompare(b));
+							const families = mergeFamilies(fonts.map((f) => f.family));
 							if (families.length === 0) {
-								// Resolved-but-empty: not a failure the catch sees —
-								// an honest unavailable (this Electron 44 build
-								// enumerates nothing even granted).
 								setLocalFonts(null);
 								setEnumEmpty(true);
 							} else {
@@ -261,24 +284,30 @@ export function AppearanceSection({
 		onSectionChange(composeFontFamily(appearance, family));
 	};
 
-	// The dropdown contract (agent-section's, mirrored): any click
-	// outside the open menu — or an Esc — closes it. Esc is CLAIMED with
-	// stopPropagation so the settings dialog behind does NOT also close.
+	const weightOptions = weightsForFamily(appearance?.fontFamily ?? null, installedCatalog);
+	const pickWeight = (weight: number | null) => {
+		setWeightMenuOpen(false);
+		onSectionChange(composeFontWeight(appearance, weight));
+	};
+
+	// Close whichever dropdown is open on outside click inside the dialog.
 	useEffect(() => {
-		if (!fontMenuOpen) return;
+		if (!fontMenuOpen && !weightMenuOpen) return;
+		const testid = fontMenuOpen ? '[data-testid="font-menu"]' : '[data-testid="font-weight-menu"]';
+		const anchor = fontMenuOpen ? menuAnchorRef : weightAnchorRef;
 		const onPointerDown = (e: PointerEvent) => {
-			if (!interactions.isElementEligible(document.querySelector<HTMLElement>('[data-testid="font-menu"]'))) return;
+			if (!interactions.isElementEligible(document.querySelector<HTMLElement>(testid))) return;
 			const target = e.target as Node;
-			if (menuAnchorRef.current?.contains(target)) return;
+			if (anchor.current?.contains(target)) return;
 			if (target instanceof Element && target.closest("[data-lh-menu]")) return;
 			if (target instanceof Element && target.closest('[role="dialog"]')) {
 				setFontMenuOpen(false);
+				setWeightMenuOpen(false);
 			}
-			// else: outside the dialog — the dialog's own close handles it.
 		};
 		document.addEventListener("pointerdown", onPointerDown);
 		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [fontMenuOpen, interactions]);
+	}, [fontMenuOpen, weightMenuOpen, interactions]);
 
 	return (
 		<>
@@ -378,6 +407,47 @@ export function AppearanceSection({
 												: "Common families — your installed list needs the desktop app"
 											: "Your installed fonts"
 								}
+							/>
+						</MenuShell>
+					)}
+				</span>
+			</SettingsRow>
+			<SettingsRow label="Reading weight" hint={`${resolved.proseFontWeight}`} testid="row-prose-weight">
+				<span ref={weightMenuOpen ? weightAnchorRef : undefined} className="relative flex items-center gap-2">
+					{(() => {
+						const triggerButton = (
+							<SettingsMenuTrigger
+								value={formatWeightTrigger(appearance?.proseFontWeight, weightOptions)}
+								aria-label="Reading weight"
+								aria-expanded={weightMenuOpen}
+								data-testid="font-weight-trigger"
+								onClick={() => {
+									setFontMenuOpen(false);
+									setWeightMenuOpen((open) => !open);
+								}}
+								className="min-w-20"
+							/>
+						);
+						return weightMenuOpen ? (
+							triggerButton
+						) : (
+							<Hint label="Weight for lesson prose, inputs, and side questions" side="left">
+								{triggerButton}
+							</Hint>
+						);
+					})()}
+					{weightMenuOpen && (
+						<MenuShell
+							preferredSide="down"
+							anchorTestid="font-weight-trigger"
+							testid="font-weight-menu"
+							onClose={() => { setWeightMenuOpen(false); return "closed"; }}
+							menuClass="flex w-[15rem] flex-col gap-0.5 rounded-xl border border-border bg-card p-2 text-xs shadow-xl"
+						>
+							<FontWeightMenuList
+								options={weightOptions}
+								effectiveWeight={appearance?.proseFontWeight}
+								onPick={pickWeight}
 							/>
 						</MenuShell>
 					)}

@@ -78,6 +78,7 @@
 	   the reskin's hand-tuned 16.5 to the ladder's 16.) */
 	--lh-prose-size: 16px;
 	--lh-prose-leading: 1.5;
+	--lh-prose-weight: 400;
 	/* Markdown heading weight (appearance settings; 900 = the Black cut). */
 	--lh-heading-weight: 900;
 }
@@ -177,6 +178,7 @@ body {
 .lh-prose {
 	font-family: var(--font-prose);
 	font-size: var(--lh-prose-size);
+	font-weight: var(--lh-prose-weight);
 	line-height: var(--lh-prose-leading);
 }
 
@@ -229,6 +231,7 @@ body {
 .lh-input {
 	font-family: var(--font-prose);
 	font-size: var(--lh-prose-size);
+	font-weight: var(--lh-prose-weight);
 	line-height: 1.25;
 }
 

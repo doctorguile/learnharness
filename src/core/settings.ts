@@ -430,6 +430,9 @@ export interface AppearanceSettings {
 	/** The main reading font (everything that is Source Sans 3 today), by
 	 *  name — user-chosen from installed fonts. null = Source Sans 3. */
 	fontFamily?: string | null;
+	/** Reading font weight (100–900, default 400). CSS resolves the nearest
+	 *  weight in the selected family, keeping real italic/bold/heading cuts. */
+	proseFontWeight?: number;
 	/** Reading font size in px (12–24, default 16). Headings render as
 	 *  multiples of this, so one knob scales the document coherently. */
 	proseFontSize?: number;
@@ -542,6 +545,7 @@ export interface FactorySettings {
 		background: string | null;
 		colors: AppearanceColorOverrides;
 		fontFamily: string | null;
+		proseFontWeight: number;
 		proseFontSize: number;
 		codeLigatures: boolean;
 		sessionNameSerif: boolean;
@@ -565,6 +569,7 @@ export const FACTORY_SETTINGS: FactorySettings = {
 		background: null, // null = the active theme's background
 		colors: {}, // no overrides: every color is the theme's
 		fontFamily: null, // Source Sans 3
+		proseFontWeight: 400,
 		proseFontSize: 16,
 		codeLigatures: false,
 		sessionNameSerif: true,
@@ -834,6 +839,9 @@ function sanitizeAppearance(raw: Record<string, unknown>): AppearanceSettings {
 	}
 	if (raw.fontFamily !== undefined) {
 		out.fontFamily = typeof raw.fontFamily === "string" && raw.fontFamily.trim() ? raw.fontFamily : null;
+	}
+	if (typeof raw.proseFontWeight === "number" && Number.isFinite(raw.proseFontWeight)) {
+		out.proseFontWeight = clamp(Math.round(raw.proseFontWeight), 100, 900);
 	}
 	if (typeof raw.proseFontSize === "number" && Number.isFinite(raw.proseFontSize)) {
 		out.proseFontSize = clamp(Math.round(raw.proseFontSize), PROSE_FONT_MIN, PROSE_FONT_MAX);

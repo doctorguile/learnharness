@@ -367,3 +367,12 @@ Selected rules adapted to LearnHarness's UI contracts (`AnsweredCard` reveals an
 - **J4 — Calibrated pressure-testing (`shared/25-confidence.md`, `teacher/20-teaching.md`)**: boundary/counterexample checks when a right answer on a load-bearing step has empty/thin `thinking` or closes a major landmark node.
 - **J5 — Cold unannounced retrieval + goal capstone (`teacher/20-teaching.md`, `teacher/30-question-principles.md`)**: fold earlier nodes unannounced into downstream checks (keeping `nodeId` forward), and end the goal/sink node with one integrative check across branches.
 - **J6 — Explicit learner steering (`teacher/20-teaching.md`)**: honor `"just tell me"` for the current step only without pushback, and recalibrate step grain / `plan_init` immediately on `"harder"` / `"easier"`.
+
+
+---
+
+## 11. System font enumeration + Reading weight (`Avenir Next Condensed` light)
+
+- **Root cause**: `AppearanceSection` relied solely on `window.queryLocalFonts()`, which resolves to `[]` in Electron 44 on macOS and is absent/gated on `localhost` browsers, trapping the dropdown on the 11-entry `CURATED_FALLBACK_FONTS` fallback. In addition, `AppearanceSettings` had no body font-weight setting (`proseFontWeight`), so multi-weight macOS families like `Avenir Next Condensed` could only render at `400` (`Regular`).
+- **`GET /api/fonts` (`src/server/fonts.ts`, `src/core/fonts.ts`, `app/api/fonts/route.ts`)**: enumerates host OS font families and their upright weights once per server process (macOS `NSFontManager` via `osascript -l JavaScript`, Linux `fc-list`, Windows `InstalledFontCollection`).
+- **Reading weight (`proseFontWeight`, `--lh-prose-weight`)**: added **Reading weight** dropdown below **Reading font** in Settings → Appearance → Typography, populated from the selected family's actual faces (e.g., `Ultra Light · 200`, `Regular`, `Medium · 500`, `Demi Bold · 600`, `Bold · 700`, `Heavy · 800` for `Avenir Next Condensed`). Scoped to reading/writing prose surfaces (`.lh-prose`, `.lh-input`, and side-thread text/input) so `<strong>` and headings keep real Bold/Heavy cuts without faux-bolding, and compact UI chrome stays at `400`.

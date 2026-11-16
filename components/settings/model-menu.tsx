@@ -20,8 +20,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import type { ModelCatalogEntry } from "@/src/core";
-import { CLAUDE_CODE_PROVIDER, CUSTOM_PROVIDER, fuzzyScore, subscriptionLabel } from "@/src/core";
+import type { FontWeightOption, ModelCatalogEntry } from "@/src/core";
+import { CLAUDE_CODE_PROVIDER, CUSTOM_PROVIDER, DEFAULT_PROSE_WEIGHT, fuzzyScore, subscriptionLabel } from "@/src/core";
 import { formatTokens } from "@/components/usage-format";
 import { SearchMenuList } from "./search-menu-list";
 
@@ -381,5 +381,77 @@ export function FontMenuList({
 			</ul>
 			{footer && <div className="px-2 pt-1.5 text-xs text-muted-foreground">{footer}</div>}
 		</>
+	);
+}
+
+/** Reading-weight dropdown body: upright weights available for the active
+ *  reading family (400 = default/unset). Arrow keys + Enter or click. */
+export function FontWeightMenuList({
+	options,
+	effectiveWeight,
+	onPick,
+}: {
+	options: readonly FontWeightOption[];
+	/** Stored override (undefined = factory 400). */
+	effectiveWeight: number | undefined;
+	/** null resets to factory 400. */
+	onPick: (weight: number | null) => void;
+}) {
+	const current = effectiveWeight ?? DEFAULT_PROSE_WEIGHT;
+	const initialIdx = Math.max(0, options.findIndex((o) => o.weight === current));
+	const [menuIdx, setMenuIdx] = useState<number>(initialIdx);
+	const listRef = useRef<HTMLUListElement>(null);
+
+	useEffect(() => {
+		listRef.current?.focus();
+	}, []);
+
+	return (
+		<ul
+			ref={listRef}
+			tabIndex={0}
+			data-testid="font-weight-list"
+			onKeyDown={(e) => {
+				if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+					e.preventDefault();
+					e.stopPropagation();
+					if (options.length === 0) return;
+					setMenuIdx((i) =>
+						e.key === "ArrowDown" ? Math.min(i + 1, options.length - 1) : Math.max(i - 1, 0),
+					);
+				} else if (e.key === "Enter") {
+					const chosen = options[menuIdx];
+					if (chosen) {
+						e.preventDefault();
+						e.stopPropagation();
+						onPick(chosen.weight === DEFAULT_PROSE_WEIGHT ? null : chosen.weight);
+					}
+				}
+			}}
+			className="flex max-h-72 flex-col overflow-y-auto px-1 outline-none"
+		>
+			{options.map((opt, i) => {
+				const isDefault = opt.weight === DEFAULT_PROSE_WEIGHT;
+				const active = opt.weight === current;
+				return (
+					<li key={opt.weight}>
+						<button
+							type="button"
+							data-testid={`font-weight-option-${opt.weight}`}
+							data-idx={i}
+							onClick={() => onPick(isDefault ? null : opt.weight)}
+							className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-muted ${
+								i === menuIdx ? "bg-accent/40 ring-1 ring-inset ring-border" : ""
+							}${active && i !== menuIdx ? " bg-muted/60" : ""}`}
+						>
+							<span className="truncate text-card-foreground">{opt.label}</span>
+							<span className="shrink-0 text-muted-foreground">
+								{isDefault ? (active ? "default · ✓" : "default") : active ? `${opt.weight} · ✓` : opt.weight}
+							</span>
+						</button>
+					</li>
+				);
+			})}
+		</ul>
 	);
 }
