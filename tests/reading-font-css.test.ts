@@ -53,12 +53,14 @@ it("mono chrome/code and the independent serif title remain separate font contra
 it("reading-family repair does not change reading/input size, leading, or title weight", () => {
 	assert.match(rules(".lh-prose")[0]!, /font-family:\s*var\(--font-prose\);/);
 	assert.match(rules(".lh-prose")[0]!, /font-size:\s*var\(--lh-prose-size\);/);
+	assert.match(rules(".lh-prose")[0]!, /font-weight:\s*var\(--lh-prose-weight\);/);
 	assert.match(rules(".lh-prose")[0]!, /line-height:\s*var\(--lh-prose-leading\);/);
 	assert.match(rules(".lh-input")[0]!, /font-family:\s*var\(--font-prose\);/);
 	assert.match(rules(".lh-input")[0]!, /font-size:\s*var\(--lh-prose-size\);/);
+	assert.match(rules(".lh-input")[0]!, /font-weight:\s*var\(--lh-prose-weight\);/);
 	assert.match(rules(".lh-input")[0]!, /line-height:\s*1\.25;/);
 	assert.match(rules(".font-title").join("\n"), /font-weight:\s*900;/);
 	for (const selector of [".font-prose", ".font-sans"]) {
-		assert.doesNotMatch(rules(selector).join("\n"), /font-size:|line-height:/);
+		assert.doesNotMatch(rules(selector).join("\n"), /font-size:|line-height:|font-weight:/);
 	}
 });

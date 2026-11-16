@@ -290,6 +290,17 @@ export function parseAppearanceSettingsBody(body: unknown): SettingsBodyResult<A
 		}
 		settings.fontFamily = raw.fontFamily as string | null;
 	}
+	if (raw.proseFontWeight !== undefined) {
+		if (
+			typeof raw.proseFontWeight !== "number" ||
+			!Number.isInteger(raw.proseFontWeight) ||
+			raw.proseFontWeight < 100 ||
+			raw.proseFontWeight > 900
+		) {
+			return { ok: false, error: "proseFontWeight must be an integer between 100 and 900" };
+		}
+		settings.proseFontWeight = raw.proseFontWeight;
+	}
 	if (raw.proseFontSize !== undefined) {
 		if (
 			typeof raw.proseFontSize !== "number" ||
