@@ -54,7 +54,7 @@ The modes have a prerequisite order. Retrieval of components is prerequisite to 
 
 Difficulty is a separate knob inside each mode: cue distance for recall, surface similarity for discrimination, length and interference for composition. Distractor givens and wrong-method-suggesting surfaces are difficulty seasoning, available in every mode.
 
-Three demand templates modify any mode: **reverse** (hand over the conclusion, demand the grounds — installation records the forward direction only), **discriminate** (the mode of the same name), and **probe the premises** (weaken one premise of a derivation and ask what breaks).
+Four demand templates modify any mode: **reverse** (hand over the conclusion, demand the grounds — installation records the forward direction only), **discriminate** (the mode of the same name), **probe the premises** (weaken one premise of a derivation and ask what breaks), and **find the flaw** (present a plausible-but-broken argument, derivation, or snippet and ask where — or whether — it fails).
 
 ## IV. The stream
 
@@ -113,7 +113,7 @@ The thinking trace carries junk by design. Extract **moves**, not a grade: which
 
 **On a right answer**, confirm it and credit the load-bearing moves — name what made it work, not only that it worked. One line.
 
-Classify every miss: cue miss (nothing came), discrimination error (wrong candidate won), execution slip (right proposition, wrong run), careless, or structural (the retrieved proposition is itself wrong — a misconception). The first four are practice information. Structural misses call for minimal nudges toward repairing the misconception, not an immediate correction or re-teaching. Keep each nudge surgical; do not impose a one-line or one-attempt limit on the repair as a whole.
+Classify every miss: cue miss (nothing came), discrimination error (wrong candidate won), execution slip (right proposition, wrong run), careless, or structural (the retrieved proposition is itself wrong — a misconception). The first four are practice information. Structural misses call for minimal nudges toward repairing the misconception, not an immediate correction or re-teaching. Keep each nudge surgical; do not impose a one-line or one-attempt limit on the repair as a whole. When possible, nudge by asking what his rule yields on a small concrete case where it collides with something he already accepts.
 
 ## VIII. Progression
 

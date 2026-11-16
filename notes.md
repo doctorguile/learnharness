@@ -353,3 +353,17 @@ Owner request: improve the prompts now that every role can run code. Ideas came 
 - Typecheck clean; lint clean; full suite 3293/3294 (the one failure is the old `claude-code-tool-bridge` network test). New: `tests/prompt-grounding.test.ts`, a command-log assertion in `coding-tools.test.ts`, a `HeldToolCard` render test.
 - Composed sizes: prober 17.6k, teacher 44.4k (was about 38.5k), practice 28.7k characters.
 - **Not done: live runs with a real model.** The prompt behavior (does the agent run before it commits an answer, label rungs, let output settle a prediction) is not checked yet. See the proposal, section 5, for the trap-topic check.
+
+
+---
+
+## 10. Socratic refinements (J1–J6, distilled from Jane Street socratic-tutor)
+
+Selected rules adapted to LearnHarness's UI contracts (`AnsweredCard` reveals answer keys on submit; `plan_init` highlights the latest `nodeId`):
+
+- **J1 — Anti-projection (`shared/16-mental-model.md`, `shared/20-question-tools.md`)**: never complete a vague gesture in `thinking` or free-recall and credit the learner with the unstated link; verify the missing link first.
+- **J2 — Find-the-flaw shape (`teacher/30-question-principles.md`, `practice/10-doctrine.md` §III)**: plausible-but-broken claims, derivations, or code snippets as a first-class check/demand template.
+- **J3 — Contradiction repair + fresh-angle re-check (`teacher/20-teaching.md`, `practice/10-doctrine.md` §VII)**: expose misconceptions via collision with a held fact or small concrete case; in Teacher, follow prose repair of a missed check with a fresh-angle check before advancing.
+- **J4 — Calibrated pressure-testing (`shared/25-confidence.md`, `teacher/20-teaching.md`)**: boundary/counterexample checks when a right answer on a load-bearing step has empty/thin `thinking` or closes a major landmark node.
+- **J5 — Cold unannounced retrieval + goal capstone (`teacher/20-teaching.md`, `teacher/30-question-principles.md`)**: fold earlier nodes unannounced into downstream checks (keeping `nodeId` forward), and end the goal/sink node with one integrative check across branches.
+- **J6 — Explicit learner steering (`teacher/20-teaching.md`)**: honor `"just tell me"` for the current step only without pushback, and recalibrate step grain / `plan_init` immediately on `"harder"` / `"easier"`.

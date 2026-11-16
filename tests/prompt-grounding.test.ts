@@ -109,6 +109,35 @@ describe("lab command log", () => {
 	});
 });
 
+describe("Socratic refinements (J1–J6)", () => {
+	it("anti-projection rule composes into every role (J1)", () => {
+		for (const kind of ["prober", "teacher", "practice"] as const) {
+			assert.match(composeInstructions(kind), /Never attribute to him an insight he did not actually express/, kind);
+		}
+		for (const kind of ["prober", "teacher"] as const) {
+			assert.match(composeInstructions(kind), /never complete a vague or partial answer in your head/, kind);
+		}
+	});
+
+	it("find-the-flaw, contradiction repair, pressure-testing, cold retrieval, capstone, and steering compose cleanly (J2–J6)", () => {
+		const teacher = composeInstructions("teacher");
+		const prober = composeInstructions("prober");
+		const practice = composeInstructions("practice");
+		assert.match(teacher, /find the flaw in a plausible-but-wrong claim/);
+		assert.match(practice, /\*\*find the flaw\*\*/);
+		assert.match(teacher, /fresh-angle check/);
+		assert.match(practice, /what his rule yields on a small concrete case/);
+		assert.match(teacher, /one integrative check/);
+		assert.match(teacher, /Fold earlier foundations in unannounced/);
+		assert.match(teacher, /"just tell me"/);
+		for (const p of [teacher, prober]) {
+			assert.match(p, /tempting false corollary/);
+		}
+		// Practice must never carry the teaching cycle's predict vocabulary.
+		assert.doesNotMatch(practice, /predict/i);
+	});
+});
+
 describe("compaction evidence ledger", () => {
 	it("sits between the plan tree and the current moment", () => {
 		const prompt = buildCompactionPrompt({ spanText: "T", planTreeText: null, kind: "teach" });
