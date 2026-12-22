@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ViewReaderRef, NativeQuestionViewState } from "./session-view-readers";
-import { ArrowDownIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+import { ArrowDownIcon, PlayIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { finishDictation, isDictationActive, joinDictation, useDictationTarget } from "@/components/dictation";
 import { useEnterSubmits } from "@/components/enter-submits";
 import { useOptionalInteractionLayers } from "./interaction-layers";
@@ -212,6 +213,9 @@ export interface QuestionDockProps {
 	layoutRequest?: QuestionLayoutRequest | null;
 	/** Reports the solved layout (null when off or unmounted). */
 	onLayout?: (layout: QuestionLayout | null) => void;
+	/** The collapsed bar shares its row with the reading-thinking field
+	 *  (owner, reading-space round 2026-11-16): render the compact strip. */
+	compactBar?: boolean;
 }
 
 export function QuestionDock({
@@ -236,6 +240,7 @@ export function QuestionDock({
 	workingRef,
 	layoutRequest,
 	onLayout,
+	compactBar = false,
 }: QuestionDockProps) {
 	// The probe-phase names (owner, 2026-10-09) canonicalize onto their
 	// teach twins for every dock concern — parse dispatch, labels, kinds:
@@ -269,6 +274,7 @@ export function QuestionDock({
 						else onExpand();
 					}}
 					variant={reveal ? "reveal" : "collapsed"}
+					compact={compactBar}
 					toolLabel={toolLabel}
 					label={
 						(canonical === "quiz" || canonical === "explain") &&
@@ -308,7 +314,13 @@ export function QuestionDock({
 /** The collapsed strip. Two species (W5): "collapsed" is the scroll minimization
  *  (kind chip + one-liner + Answer ↓); "reveal" is the teach-check invitation —
  *  a distinct, more inviting affordance, because it asks the learner to start
- *  something, not to resume something. */
+ *  something, not to resume something.
+ *
+ *  Reading-space round (owner, 2026-11-16): the reveal is ALWAYS a compact
+ *  button (▶ Check, no preview — the question stays unseen until opened); it
+ *  sits left of the reading-thinking field in the dock's one row. `compact`
+ *  gives the collapsed species the same footprint (kind chip + ↓) when it
+ *  shares that row. Both are h-9 so the shell matches the field's height. */
 export function QuestionDockBar({
 	toolName,
 	question,
@@ -316,11 +328,13 @@ export function QuestionDockBar({
 	variant = "collapsed",
 	label,
 	toolLabel,
+	compact = false,
 }: {
 	toolName: "quiz" | "ask_user_question" | "explain";
 	question: string;
 	onExpand: () => void;
 	variant?: "collapsed" | "reveal";
+	compact?: boolean;
 	/** The kind chip's text (owner 2026-10-03): "Prediction" when a
 	 *  predict-type quiz minimizes by scroll — predictions never use the
 	 *  reveal variant, but the scroll-collapse strip can still hide them. */
@@ -329,26 +343,36 @@ export function QuestionDockBar({
 	 *  label Probe/Recall — the phase boundary visible in the composer. */
 	toolLabel?: string;
 }) {
+	const kindLabel = label ?? toolLabel ?? (toolName === "quiz" ? "Check" : toolName === "explain" ? "Explain" : "Question");
 	if (variant === "reveal") {
+		return (
+			<Hint label="Check your understanding" side="top">
+				<button
+					type="button"
+					data-testid="teach-check-reveal"
+					aria-label="Check your understanding"
+					onClick={onExpand}
+					className="dock-variant flex h-9 w-full items-center gap-2 px-2.5 text-left text-sm font-medium transition-colors hover:bg-accent/40"
+				>
+					<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+						<PlayIcon className="size-3" />
+					</span>
+					<span className="min-w-0 truncate">Check</span>
+				</button>
+			</Hint>
+		);
+	}
+	if (compact) {
 		return (
 			<button
 				type="button"
-				data-testid="teach-check-reveal"
+				data-testid="question-dock-bar"
+				aria-label={`${kindLabel}: answer`}
 				onClick={onExpand}
-				className="dock-variant flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+				className="dock-variant flex h-9 w-full items-center gap-2 px-2.5 text-left transition-colors hover:bg-accent/40"
 			>
-				<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-					<PlayIcon className="size-3.5" />
-				</span>
-				<span className="min-w-0 flex-1">
-					<span className="block text-sm font-medium">Check your understanding</span>
-					<span className="block text-xs text-muted-foreground">
-						<QuestionPreview>{question}</QuestionPreview>
-					</span>
-				</span>
-				<span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-					Open <ChevronRightIcon className="size-3.5" />
-				</span>
+				<span className="min-w-0 flex-1 truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">{kindLabel}</span>
+				<ArrowDownIcon className="size-3.5 shrink-0" />
 			</button>
 		);
 	}
@@ -360,9 +384,7 @@ export function QuestionDockBar({
 			className="dock-variant flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent/40"
 		>
 			<span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-				{label ??
-							toolLabel ??
-							(toolName === "quiz" ? "Check" : toolName === "explain" ? "Explain" : "Question")}
+				{kindLabel}
 			</span>
 			<span className="min-w-0 flex-1 text-muted-foreground">
 				<QuestionPreview>{question}</QuestionPreview>

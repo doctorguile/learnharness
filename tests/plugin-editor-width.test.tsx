@@ -125,7 +125,7 @@ test("reveal postpones measuring until a mounted editor is revealed and adopted"
 	const f = await fixture("question", () => 800, { reveal: true, deferMount: true });
 	try {
 		assert.equal(f.calls.mounts, 0); assert.equal(f.width(), null);
-		const invitation = [...f.document.querySelectorAll("button")].find(button => button.textContent?.includes("Public question"));
+		const invitation = f.document.querySelector<HTMLButtonElement>('[data-testid="teach-check-reveal"]');
 		assert.ok(invitation);
 		await f.click(invitation);
 		assert.equal(f.calls.mounts, 1); assert.equal(f.calls.hints, 0);

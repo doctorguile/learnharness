@@ -53,6 +53,7 @@ export function StatsBar({
 	leadingSlot,
 	onModelChange,
 	portalHostRef,
+	inline = false,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
@@ -77,6 +78,11 @@ export function StatsBar({
 	 *  composer's teach | practice switch rides here — before the session
 	 *  data (which renders nothing pre-chat on that surface). */
 	leadingSlot?: ReactNode;
+	/** The docked one-row layout (owner, reading-space round 2026-11-16):
+	 *  while a question or problem owns the dock, the stats sit at the RIGHT
+	 *  of the same row as the dock's bar / reading field — one compact
+	 *  cluster (summary, mic, model, thinking) at 11px, no row of its own. */
+	inline?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
@@ -148,7 +154,9 @@ export function StatsBar({
 			// (so its transparent gradient area never blocks scrolling) — this row
 			// must re-enable events or every control on it is dead (the model-
 			// control wave caught this live: buttons rendered, clicks never landed).
-			className="lh-composer-toolbar pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+			className={inline
+				? "lh-composer-toolbar pointer-events-auto relative flex min-h-9 items-center gap-2 text-[11px] text-muted-foreground"
+				: "lh-composer-toolbar pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"}
 		>
 			{/* The summary button + its popover: the popover anchors to this
 			    wrapper, CENTERED over the button itself (owner, stats round 2)
@@ -250,8 +258,12 @@ export function StatsBar({
 			)}
 			{/* Stretch dictation against the picker pair, not the wrapped stats. */}
 			<div className="lh-composer-actions">
-				{dictationSlot && <div className="lh-composer-dictation">{dictationSlot}</div>}
-				<ModelControl chatId={chatId} onModelChange={modelChanged} seed={seed} onFit={updateFit} />
+				{dictationSlot && (
+					<div className={inline ? "flex min-w-0 items-center has-[[data-testid=dictation-bar]]:w-28" : "lh-composer-dictation"}>
+						{dictationSlot}
+					</div>
+				)}
+				<ModelControl chatId={chatId} onModelChange={modelChanged} seed={seed} onFit={updateFit} compact={inline} />
 			</div>
 		</div>
 		</div>

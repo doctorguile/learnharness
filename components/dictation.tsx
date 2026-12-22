@@ -368,12 +368,11 @@ export function DictationBar({ dictation, disabled = false }: { dictation: Dicta
 				if (row) { clearError(); openSettings("keys", row); } else toggle();
 			}} disabled={disabled || blocked} aria-label={error ? `Dictation failed: ${error}` : "Dictate"}
 				data-testid="dictation-toggle" data-dictation-error={error ? "" : undefined}
-				className="flex h-7 w-full items-center justify-center gap-1.5 rounded-md border border-border/50 bg-card/50 text-xs text-muted-foreground/70 shadow-lg backdrop-blur transition-colors hover:border-border hover:text-muted-foreground">
+				// Icon-only (owner, reading-space round 2026-11-16): one
+				// glyph wide. The label and any error ride the tooltip; an
+				// error tints the glyph so it stays visible without text.
+				className={`flex size-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent ${error ? "text-destructive" : "text-muted-foreground/70 hover:text-muted-foreground"}`}>
 				<MicIcon aria-hidden className="size-3.5 shrink-0" />
-				<span className="lh-dictate-label max-w-full truncate">
-					<span className={error ? "lh-dictate-error" : undefined}>{error ?? "Dictate"}</span>
-					{error && <span className="lh-dictate-retry hidden">Dictate</span>}
-				</span>
 			</button>
 		</Hint>;
 	}

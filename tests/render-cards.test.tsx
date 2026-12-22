@@ -487,12 +487,27 @@ describe("teach-check reveal (W5 phase separation)", () => {
 				/>,
 		);
 		assert.ok(html.includes('data-testid="teach-check-reveal"'), "invitation affordance present");
-		assert.match(html, /Check your understanding/);
-		assert.match(html, /Which planet is closest/, "question teaser invites, not minimizes");
-		assert.match(html, /Open/, "a clear reveal action");
+		const bar = html.match(/<button[^>]*data-testid="teach-check-reveal"[\s\S]*?<\/button>/)?.[0];
+		assert.ok(bar);
+		// Reading-space round (owner, 2026-11-16): a compact button — the
+		// question stays unseen until the learner opens the check.
+		assert.match(bar, /aria-label="Check your understanding"/);
+		assert.match(bar, />Check</);
+		assert.doesNotMatch(bar, /Which planet is closest/, "no question preview before opening");
+		assert.doesNotMatch(bar, /Open/);
 	});
 
-	it("renders math in the collapsed teach-check teaser", () => {
+	it("compact collapsed bar shows only the kind chip, no preview", () => {
+		const html = renderToStaticMarkup(
+			<QuestionDock toolName="quiz" toolCallId="t1" input={quizInput as never} expanded={false} compactBar onExpand={() => {}} onSubmit={() => {}} />,
+		);
+		const bar = html.match(/<button[^>]*data-testid="question-dock-bar"[\s\S]*?<\/button>/)?.[0];
+		assert.ok(bar);
+		assert.match(bar, /Check/);
+		assert.doesNotMatch(bar, /Which planet is closest/);
+	});
+
+	it("renders math in the collapsed question teaser", () => {
 		const html = renderToStaticMarkup(
 			<QuestionDock
 				toolName="quiz"
@@ -504,13 +519,12 @@ describe("teach-check reveal (W5 phase separation)", () => {
 changed and the final volume must be calculated from the combined gas law.`,
 				} as never}
 				expanded={false}
-				reveal
 				onExpand={() => {}}
 				onSubmit={() => {}}
 			/>,
 		);
-		const bar = html.match(/<button[^>]*data-testid="teach-check-reveal"[\s\S]*?<\/button>/)?.[0];
-		assert.ok(bar, "the collapsed check invitation is rendered");
+		const bar = html.match(/<button[^>]*data-testid="question-dock-bar"[\s\S]*?<\/button>/)?.[0];
+		assert.ok(bar, "the collapsed question bar is rendered");
 		assert.ok(bar.includes('class="katex"'), "math in the teaser renders through KaTeX");
 		assert.ok(!bar.includes("textL") && !bar.includes("textatm"), "LaTeX commands are not shown as plain text");
 		assert.ok(bar.includes("whitespace-nowrap"), "the teaser prevents rendered text from wrapping");

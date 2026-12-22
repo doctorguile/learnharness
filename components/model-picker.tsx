@@ -64,11 +64,12 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
  * changing the new-session default. Unpicked reads "—" (the
  * no-factory-fallback language: the UI never presents a default model).
  */
-export function ModelControl({ chatId, onModelChange, seed, onFit }: {
+export function ModelControl({ chatId, onModelChange, seed, onFit, compact = false }: {
 	chatId?: string;
 	onModelChange?: (model: string | undefined) => void;
 	seed?: ModelDisplaySeed;
 	onFit?: (modelCells: number, thinkingCells: number) => void;
+	compact?: boolean;
 }) {
 	const { catalog, refresh } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | null>();
@@ -319,7 +320,7 @@ export function ModelControl({ chatId, onModelChange, seed, onFit }: {
 	};
 
 	return (
-		<div ref={containerRef} className="lh-composer-model relative flex items-center gap-1.5" data-testid="model-control"
+		<div ref={containerRef} className={`lh-composer-model relative flex items-center ${compact ? "gap-1" : "gap-1.5"}`} data-testid="model-control"
 			style={{ "--lh-thinking-label-width": `${modelLabelCells(thinkingLabel)}ch` } as CSSProperties}>
 			<Hint
 				label={displayId ? `${displayProvider ? `${displayProvider}:` : ""}${displayId}` : "Model selector"}
@@ -327,6 +328,7 @@ export function ModelControl({ chatId, onModelChange, seed, onFit }: {
 				side="bottom"
 			>
 				<ModelPickerPill
+					compact={compact}
 					data-testid="stats-model"
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
@@ -341,6 +343,7 @@ export function ModelControl({ chatId, onModelChange, seed, onFit }: {
 				side="bottom"
 			>
 				<ModelPickerPill
+					compact={compact}
 					data-testid="stats-thinking"
 					onClick={() => {
 						if (entry === undefined) return;

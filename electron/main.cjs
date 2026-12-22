@@ -341,21 +341,21 @@ function createWindow(url, beforeLoad) {
 		height: 900,
 		title: PRODUCT_NAME,
 		// Merged chrome (owner, 2026-09-17): the system title bar is gone;
-		// the app's own 60px header bands ARE the title bar. The traffic
-		// lights float over the sidebar's LH wordmark band, vertically
-		// Aligned to the PHASE PILL's drawn box, not the band's geometric
-		// center (owner ask, 2026-09-17): macOS centers each 12px circle at
-		// y+6.75, and the pill box center measures 29.25 in the running app
-		// (band 0–59.5, pill box 19–39.5) — y 22.5 lands the circles at
-		// 29.25, exactly on the pill. Wordmark gutter: components/sidebar.tsx.
+		// the app's own 40px header bands ARE the title bar (60px until the
+		// reading-space round, 2026-11-16). The traffic lights float over
+		// the sidebar's LH wordmark band, vertically aligned to the PHASE
+		// PILL's drawn box (owner ask, 2026-09-17): macOS centers each 12px
+		// circle at y+6.75, and the band is 0–39.5 with the pill centered —
+		// y 13 lands the circles at ~19.75, on the pill. Wordmark gutter:
+		// components/sidebar.tsx.
 		// Dragging comes from the renderer's .lh-drag bands (app/globals.css).
 		...(process.platform === "darwin"
-			? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 22.5 } }
+			? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 16, y: 13 } }
 			: {
 				titleBarStyle: "hidden",
 				// Native min/max/close on the right, at the OS's compact default
 				// height. Do not force the zoom-invariant native overlay to match
-				// the renderer's 60 CSS px bar: zooming out would cover its border.
+				// the renderer's 40 CSS px bar: zooming out would cover its border.
 				// The renderer reserves the actual width via env(titlebar-area-*).
 				titleBarOverlay: chromeColors(appearance),
 				// Keep the custom bar alone; Alt reveals the native menu.
@@ -454,7 +454,7 @@ function createWindow(url, beforeLoad) {
  * setZoomFactor, and broadcast to the renderer ("lh:zoom" — it publishes
  * --lh-zoom so gutter lengths can divide by it and stay PHYSICAL-
  * constant). The traffic lights themselves stay at their construction
- * position ({x:16, y:22.5} — Electron 44 has NO runtime setter, only
+ * position ({x:16, y:13} — Electron 44 has NO runtime setter, only
  * the BrowserWindow option), which is HIG-correct anyway: native lights
  * hug the window corner while the web chrome compensates around them.
  * Vertical note: at large factors the taller bands' content centers

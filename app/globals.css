@@ -1017,7 +1017,7 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 /* ─────────────────────────────────────────────────────────────────────────
    Electron merged chrome (owner, 2026-09-17). The system title bar is
    hidden (macOS hiddenInset; Windows/Linux hidden + native controls
-   overlay in electron/main.cjs); the app's 60px bands are the drag surface.
+   overlay in electron/main.cjs); the app's 40px bands are the drag surface.
    Everything here is inert in the plain browser — it keys off <html class="lh-electron">, which
    SidebarProvider sets after mount when it detects the Electron shell.
 
@@ -1065,7 +1065,7 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 .lh-electron[data-lh-platform="darwin"] {
 	/* Shared with floating-panel clearance; physical dimensions, before zoom. */
 	--lh-traffic-lights-width: 92px;
-	--lh-traffic-lights-height: 60px;
+	--lh-traffic-lights-height: 40px;
 }
 .lh-electron[data-lh-platform="darwin"] .lh-lights-gutter {
 	padding-left: calc(var(--lh-traffic-lights-width) / var(--lh-zoom));
