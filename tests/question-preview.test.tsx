@@ -147,9 +147,10 @@ describe("collapsed question inline preview", () => {
 			const document = dom(<QuestionDockBar toolName="quiz" question={source} variant={variant} onExpand={() => {}} />);
 			assert.equal(document.querySelectorAll("button").length, 1);
 			assert.equal(document.querySelectorAll("a, [data-testid=md-copy], pre").length, 0);
-			assert.ok(document.body.textContent.includes("the docs"));
 			assert.ok(!document.body.textContent.includes("BLOCK"));
-			assert.ok(document.body.textContent.includes(variant === "reveal" ? "Open" : "Answer"));
+			// The reveal is a compact button (reading-space round): no preview.
+			assert.equal(document.body.textContent.includes("the docs"), variant === "collapsed");
+			assert.ok(document.body.textContent.includes(variant === "reveal" ? "Check" : "Answer"));
 		}
 	});
 
@@ -284,7 +285,7 @@ describe("collapsed question inline preview", () => {
 		const previous = Object.getOwnPropertyDescriptors(globalThis);
 		Object.assign(globalThis, globals);
 		try {
-			for (const variant of ["collapsed", "reveal"] as const) {
+			for (const variant of ["collapsed"] as const) {
 				let expands = 0;
 				const host = document.document.createElement("div"); document.document.body.append(host);
 				const root = createRoot(host);

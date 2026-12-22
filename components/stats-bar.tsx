@@ -48,6 +48,7 @@ export function StatsBar({
 	chatId,
 	leadingSlot,
 	onModelChange,
+	inline = false,
 }: {
 	turns: TurnUsage[];
 	contextTokens?: number | null;
@@ -69,6 +70,11 @@ export function StatsBar({
 	 *  composer's teach | practice switch rides here — before the session
 	 *  data (which renders nothing pre-chat on that surface). */
 	leadingSlot?: ReactNode;
+	/** The docked one-row layout (owner, reading-space round 2026-11-16):
+	 *  while a question or problem owns the dock, the stats sit at the RIGHT
+	 *  of the same row as the dock's bar / reading field — one compact
+	 *  cluster (summary, mic, model, thinking) at 11px, no row of its own. */
+	inline?: boolean;
 }) {
 	const [open, setOpen] = useState(false);
 	const [selectedModel, setSelectedModel] = useState<string | undefined>();
@@ -103,7 +109,9 @@ export function StatsBar({
 			// (so its transparent gradient area never blocks scrolling) — this row
 			// must re-enable events or every control on it is dead (the model-
 			// control wave caught this live: buttons rendered, clicks never landed).
-			className="pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"
+			className={inline
+				? "pointer-events-auto relative flex min-h-9 items-center gap-2 text-[11px] text-muted-foreground"
+				: "pointer-events-auto relative flex items-center justify-between gap-3 px-3 pt-2 text-xs text-muted-foreground"}
 		>
 			{/* The summary button + its popover: the popover anchors to this
 			    wrapper, CENTERED over the button itself (owner, stats round 2)
@@ -201,13 +209,17 @@ export function StatsBar({
 			{/* The middle slot: dictation (owner, 2026-09-17). flex-1 lets the
 			    meter expand into the row's free width; justify-center keeps the
 			    lone idle mic button visually centered. */}
+			{/* Inline: no free middle to fill — the idle mic is one glyph, and a
+			    live meter gets a small fixed strip (it measures its own width). */}
 			{dictationSlot && (
-				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
+				<div className={inline
+					? "flex min-w-0 items-center has-[[data-testid=dictation-bar]]:w-28"
+					: "flex min-w-0 flex-1 items-center justify-center"}>{dictationSlot}</div>
 			)}
 			{/* The model + thinking control — one controller for the conversation
 			    agents (prober/teacher); the record's `turns` above still folds
 			    the ACTUAL models billed, regardless of what the picker says. */}
-			<ModelControl chatId={chatId} onModelChange={modelChanged} />
+			<ModelControl chatId={chatId} onModelChange={modelChanged} compact={inline} />
 		</div>
 	);
 }

@@ -40,7 +40,7 @@ export function catalogLimits(catalog: Pick<ModelCatalogResponse, "models">): Ma
  * changing the new-session default. Unpicked reads "—" (the
  * no-factory-fallback language: the UI never presents a default model).
  */
-export function ModelControl({ chatId, onModelChange }: { chatId?: string; onModelChange?: (model: string | undefined) => void }) {
+export function ModelControl({ chatId, onModelChange, compact = false }: { chatId?: string; onModelChange?: (model: string | undefined) => void; compact?: boolean }) {
 	const { catalog, refresh } = useModelCatalog();
 	const [models, setModels] = useState<ModelsSettings | undefined>();
 	// A successful read with no settings is a legacy session; undefined
@@ -271,13 +271,14 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 	};
 
 	return (
-		<div ref={containerRef} className="relative flex items-center gap-1.5" data-testid="model-control">
+		<div ref={containerRef} className={`relative flex items-center ${compact ? "gap-1" : "gap-1.5"}`} data-testid="model-control">
 			<Hint
 				label={effectiveId ? `${effectiveProvider ? `${effectiveProvider}:` : ""}${effectiveId}` : "Model selector"}
 				action="open-model-picker"
 				side="bottom"
 			>
 				<ModelPickerPill
+					compact={compact}
 					data-testid="stats-model"
 					onClick={() => openMenu("model")}
 					aria-expanded={open === "model"}
@@ -292,6 +293,7 @@ export function ModelControl({ chatId, onModelChange }: { chatId?: string; onMod
 				side="bottom"
 			>
 				<ModelPickerPill
+					compact={compact}
 					data-testid="stats-thinking"
 					onClick={() => {
 						if (entry === undefined) return;

@@ -1624,10 +1624,10 @@ export function Chat({
 				    above the scroller on the plain page background — no gradient. Its
 				    bottom outline (border-b border-border) matches the one that
 				    separates the left sidebar — same width, same color (owner, r5).
-				    h-15 (60px), not py-2: the toggle (a size-9 icon button) renders
+				    h-10 (40px), not py-2: the toggle (a size-9 icon button) renders
 				    only while the sidebar is CLOSED — an auto-height row would
 				    collapse when it disappears and slide the title + chip up.
-				    60px is an ALIGNMENT, not just a size: it equals the sidebar's
+				    40px is an ALIGNMENT, not just a size: it equals the sidebar's
 				    LH wordmark band, so the header's border-b continues that
 				    band's bottom edge as one line across the app (owner, round 6). */}
 				<TopBar
@@ -1666,7 +1666,7 @@ export function Chat({
 								data-plugin-chrome-title
 								aria-label="Session title"
 								title="Rename this session"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content]"
+								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-base tracking-tight caret-current outline-none [field-sizing:content]"
 							/>
 							{/* flex-1 spacer during rename too, so the chips stay at
 							    the right edge; clicks here commit via the header
@@ -1688,7 +1688,7 @@ export function Chat({
 								setRenaming(true);
 							}}
 							data-plugin-chrome-title
-							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent"
+							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-base tracking-tight transition-colors hover:bg-accent"
 						>
 							{titleText}
 							</button>
@@ -2849,13 +2849,39 @@ export function DockOverlay({
 		heightMorphRef.current?.layout(el, stateKey, ownsDock && expanded, measureBlock);
 	});
 
+	// THE ONE-ROW DOCK (owner, reading-space round 2026-11-16): while a
+	// question or problem owns the band, the stats sit at the RIGHT of the
+	// dock instead of in a row of their own. Collapsed, everything is ONE
+	// row — [bar] [reading field] [stats] (the bar takes the free width
+	// when no reading field is mounted). Expanded, the form spans the top
+	// and the row below keeps [reading field] [stats]. A CSS grid with a
+	// FIXED child order: only classes change on fold/unfold, so the shell
+	// (and the hidden-but-mounted form inside it) never remounts. The
+	// collapsed bar's column is a FIXED 6.5rem — an auto track would size to
+	// the hidden form's intrinsic width. Composer mode keeps the old stack.
+	// Narrow dock (< 40rem, container query): the fixed-width stats cluster
+	// would crush the reading field, so the stats drop to their own line,
+	// right-aligned — the old stacking, only where the row cannot fit.
+	const readingField = (!!pending || !!pluginQuestion) && requiresReveal;
+	const compactRow = ownsDock && !expanded;
+	const dockGrid = !ownsDock
+		? "grid grid-cols-1"
+		: compactRow && readingField
+			? "grid grid-cols-[6.5rem_minmax(0,1fr)_auto] @max-[40rem]:grid-cols-[6.5rem_minmax(0,1fr)] items-end gap-2"
+			: "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2";
+	const statsCell = ownsDock
+		? "col-[-2/-1] min-w-0 @max-[40rem]:col-span-full @max-[40rem]:justify-self-end @max-[40rem]:-mt-1"
+		: "col-[-2/-1] min-w-0";
+
 	return (
 		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
 			<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
 			<div ref={blockRef} className="relative bg-background pb-5">
 				<div className={DOCK}>
-					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
-					<div ref={bodyRef}>
+					{/* Full-width notices above the dock row (outside the scrolling
+					    viewport since the one-row round: the viewport can be the
+					    narrow bar column, too narrow for these). */}
+					<div className="pointer-events-auto">
 					{setupCta}
 					{reconciliation === "failed" && <div role="alert" className="mb-2 rounded-2xl border bg-card px-4 py-3 text-sm">Could not sync the saved session. <Button type="button" variant="ghost" onClick={onRetrySync}>Retry syncing</Button></div>}
 					{/* The queued-steer indicator (owner spec 2026-10-03): quiet
@@ -2863,29 +2889,11 @@ export function DockOverlay({
 					    rounding starts, truncated, no background, no container. A
 					    line dies when its card lands (visibleQueuedSteers). */}
 					<QueuedSteersBody steers={queuedSteers} />
-					{/* The reading-thinking field (owner 2026-10-03): mounted while a
-					    teach-phase check waits — the same cue that collapses it. It
-					    claims dictated speech until the learner reveals the check
-					    (the dock reclaims then). Rides the check answer on submit. */}
-					{(pending || pluginQuestion) && requiresReveal && (
-						<ReadingThinkingField
-							inputRef={readingInputRef}
-							value={readingThinking}
-							revision={readingThinkingRevision}
-							onChange={onReadingThinking}
-							onEscape={dictationCancel}
-							onOpen={
-								!expanded
-									? () => {
-											void finishDictation().then(() => {
-												expandAndRevealRef.current();
-											});
-										}
-									: undefined
-							}
-							claim={revealPending}
-						/>
-					)}
+					</div>
+					<div className="@container">
+					<div data-dock-row="" className={dockGrid}>
+					<div ref={viewportRef} data-dock-viewport="" className={`pointer-events-auto min-w-0${ownsDock && expanded ? " col-span-2" : ""}`}>
+					<div ref={bodyRef}>
 					<div ref={shellRef} data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
 						{preparationStatus}
 						{/* Include descendant margins (notably practice thinking's
@@ -2896,7 +2904,7 @@ export function DockOverlay({
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
 							{pluginQuestion && pluginDraft ? (
-								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
+								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} compactBar={readingField} />
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">
 									{reconciliation === "syncing" && <p role="status" className="text-sm text-muted-foreground">Preparing question…</p>}
@@ -2922,6 +2930,7 @@ export function DockOverlay({
 									onEscape={dictationCancel}
 									dictationClaim={!revealPending}
 									compactionRunning={compactionRunning}
+									compactBar={readingField}
 								/>
 							) : pluginPractice ? (
 								<PluginProblemDock {...pluginPractice} viewReader={customViewReader} expanded={expanded} onExpand={() => { setExpanded(true); void suppressFoldDuringReveal(); }} />
@@ -2949,9 +2958,36 @@ export function DockOverlay({
 					</div>
 					</div>
 					</div>
-					{/* The stats row: beneath the composer/question shell, not
-					    flush to the screen bottom — static height, outside the
-					    morphing shell so it never joins a height animation. */}
+					{/* The reading-thinking field (owner 2026-10-03): mounted while a
+					    teach-phase check waits — the same cue that collapses it. It
+					    claims dictated speech until the learner reveals the check
+					    (the dock reclaims then). Rides the check answer on submit.
+					    One-row round: the middle cell, outside the scrolling
+					    viewport (measured as outside height, like the stats). */}
+					{readingField && (
+						<ReadingThinkingField
+							inputRef={readingInputRef}
+							value={readingThinking}
+							revision={readingThinkingRevision}
+							onChange={onReadingThinking}
+							onEscape={dictationCancel}
+							onOpen={
+								!expanded
+									? () => {
+											void finishDictation().then(() => {
+												expandAndRevealRef.current();
+											});
+										}
+									: undefined
+							}
+							claim={revealPending}
+						/>
+					)}
+					{/* The stats: beneath the composer shell in composer mode; the
+					    row's LAST cell (right) while the dock is owned. Static
+					    height, outside the morphing shell so it never joins a
+					    height animation. */}
+					<div className={statsCell}>
 					<StatsBar
 						turns={turns}
 						contextTokens={contextTokens}
@@ -2960,7 +2996,11 @@ export function DockOverlay({
 						dictationSlot={dictationSlot}
 						chatId={chatId}
 						onModelChange={onModelChange}
+						inline={ownsDock}
 					/>
+					</div>
+					</div>
+					</div>
 					{/* The scroll-down disc (moved here from the Conversation,
 					    owner refinement round 2026-09-24): anchored to the BLOCK's
 					    top edge — above the composer shell AND the stats row, in
