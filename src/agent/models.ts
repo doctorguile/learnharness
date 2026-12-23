@@ -204,7 +204,16 @@ function withGoogleSignatureGuard(
 	// models that merely share a Google transport.
 	const id = model.id.toLowerCase();
 	const major = id.match(/^gemini-(\d+)/)?.[1];
-	if (!(major && Number(major) >= 3) && !/^gemini-(?:flash|flash-lite|pro)-latest$/.test(id)) {
+	const isGemini3Plus = Boolean(major && Number(major) >= 3);
+	const isLatestAlias = /^gemini-(?:flash|flash-lite|pro)-latest$/.test(id);
+	// Non-numeric Gemini preview codenames on Vertex (e.g. gemini-helium) also
+	// belong to Gemini 3+ and require thought signatures on cross-model tool calls.
+	const isVertexCodename =
+		model.api === "google-vertex" &&
+		/^gemini-[a-z]/.test(id) &&
+		!id.startsWith("gemini-robotics") &&
+		!id.startsWith("gemini-embedding");
+	if (!isGemini3Plus && !isLatestAlias && !isVertexCodename) {
 		return requestOptions;
 	}
 	const callerOnPayload = requestOptions.onPayload;

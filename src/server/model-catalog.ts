@@ -23,6 +23,8 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import { piModels } from "../agent/models.ts";
 import { customProviderAvailable } from "./custom-provider.ts";
 import { anthropicCompatibleAvailable, anthropicCompatibleSettings } from "./anthropic-compatible.ts";
+import { googleVertexAvailable, googleVertexSettings } from "./google-vertex.ts";
+import { azureEndpointAvailable, azureEndpointsSettings } from "./azure-endpoints.ts";
 import { chatGPTConnected, chatGPTModel, chatGPTModels, chatGPTStatus, refreshChatGPTModels } from "../agent/chatgpt-bridge.ts";
 import { NATIVE_SUBSCRIPTIONS } from "../core/contracts/subscriptions.ts";
 import { nativeSubscriptionId, nativeSubscriptionConnected, nativeSubscriptionModel, nativeSubscriptionModels, refreshSubscriptionModels } from "../agent/subscription-bridge.ts";
@@ -57,7 +59,7 @@ import type {
 } from "../core/contracts/models.ts";
 import type { ModelCatalogHttpResponse } from "../core/contracts/model-catalog-http.ts";
 import type { EffectiveModelSpec, EffectiveSlot } from "../core/settings-resolution.ts";
-import { ANTHROPIC_COMPATIBLE, AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER } from "../core/auth-keys.ts";
+import { ANTHROPIC_COMPATIBLE, AUTH_PROVIDER_KEYS, CUSTOM_PROVIDER, GOOGLE_VERTEX_PROVIDER, azureEndpointEnvVar, isAzureEndpointId } from "../core/auth-keys.ts";
 import { claudeCodeAvailable } from "./claude-code-config.ts";
 import { CLAUDE_CODE_PROVIDER } from "../agent/claude-code/constants.ts";
 import { antigravityAvailable, antigravityCatalogError, antigravityDiscoveryNeeded, refreshAntigravityCatalog } from "./antigravity-config.ts";
@@ -187,6 +189,17 @@ export function catalogProviders(): CatalogProvider[] {
 		...(anthropicCompatibleSettings()
 			? [{ id: ANTHROPIC_COMPATIBLE.id, envVar: ANTHROPIC_COMPATIBLE.envVar, keyPresent: anthropicCompatibleAvailable() }]
 			: []),
+		// Google Vertex AI (ADC): a row only when configured; keyPresent checks
+		// that the ADC/service-account file exists on disk.
+		...(googleVertexSettings()
+			? [{ id: GOOGLE_VERTEX_PROVIDER.id, envVar: "", keyPresent: googleVertexAvailable() }]
+			: []),
+		// Named Azure OpenAI / Foundry regional endpoints: one row per endpoint.
+		...azureEndpointsSettings().map((ep) => ({
+			id: ep.id,
+			envVar: azureEndpointEnvVar(ep.id),
+			keyPresent: azureEndpointAvailable(ep.id),
+		})),
 	]).sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -206,7 +219,7 @@ export function toModelDto(model: Model<Api>): ModelDto {
 		reasoning: model.reasoning,
 		input: [...model.input],
 		supportedLevels: getSupportedThinkingLevels(model),
-		cost: model.provider === CLAUDE_CODE_PROVIDER || model.provider === ANTIGRAVITY_PROVIDER || model.provider === CUSTOM_PROVIDER.id ? null : {
+		cost: model.provider === CLAUDE_CODE_PROVIDER || model.provider === ANTIGRAVITY_PROVIDER || model.provider === CUSTOM_PROVIDER.id || ((model.provider === GOOGLE_VERTEX_PROVIDER.id || isAzureEndpointId(model.provider)) && model.cost.input === 0 && model.cost.output === 0) ? null : {
 			input: model.cost.input,
 			output: model.cost.output,
 			cacheRead: model.cost.cacheRead,

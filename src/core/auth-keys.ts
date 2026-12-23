@@ -176,6 +176,60 @@ export const ANTHROPIC_COMPATIBLE = {
 	label: "Anthropic-compatible endpoint",
 } as const;
 
+/**
+ * Google Vertex AI (ADC): pi-ai's built-in google-vertex provider configured
+ * with project, location, optional ADC/service-account file path, and optional
+ * extra preview model ids (e.g. gemini-helium). NOT in AUTH_PROVIDER_KEYS
+ * (ADC is not a plain API key).
+ */
+export const GOOGLE_VERTEX_PROVIDER = {
+	id: "google-vertex",
+	label: "Google Vertex AI",
+} as const;
+
+/**
+ * Named Azure OpenAI / Foundry regional endpoints (multi-endpoint): each
+ * configured endpoint registers its own pi-ai provider under an `azure-<slug>`
+ * id over `azure-openai-responses`, with its own base URL, deployed model
+ * list, and key stored under `AZURE_OPENAI_KEY_<SLUG>`.
+ */
+export const AZURE_ENDPOINT_PREFIX = "azure-" as const;
+export const AZURE_ENDPOINT_KEY_PREFIX = "AZURE_OPENAI_KEY_" as const;
+export const AZURE_ENDPOINT_UI = {
+	id: "azure-endpoint",
+	label: "Azure OpenAI endpoint",
+} as const;
+
+const AZURE_ENDPOINT_ID_RE = /^azure-[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
+const AZURE_ENDPOINT_KEY_RE = /^AZURE_OPENAI_KEY_[A-Z0-9_]{1,48}$/;
+
+export function isAzureEndpointId(id: string): boolean {
+	return AZURE_ENDPOINT_ID_RE.test(id);
+}
+
+export function isAzureEndpointEnvVar(envVar: string): boolean {
+	return AZURE_ENDPOINT_KEY_RE.test(envVar);
+}
+
+/** Derive a stable `azure-<slug>` provider id from a human endpoint name. */
+export function azureEndpointIdFromName(rawName: string): string {
+	const slug = rawName
+		.trim()
+		.toLowerCase()
+		.replace(/^azure[\s_-]+/, "")
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "")
+		.slice(0, 48)
+		.replace(/-+$/g, "");
+	return slug ? `${AZURE_ENDPOINT_PREFIX}${slug}` : "";
+}
+
+/** Per-endpoint credential env var / auth.json key name. */
+export function azureEndpointEnvVar(id: string): string {
+	const suffix = id.slice(AZURE_ENDPOINT_PREFIX.length).toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+	return `${AZURE_ENDPOINT_KEY_PREFIX}${suffix}`;
+}
+
 /** Every distinct env var a model-provider key rides in (the write side's
  *  writability check — see isProviderEnvVar below; also drives which
  *  PRESENT provider vars surface as status rows). */

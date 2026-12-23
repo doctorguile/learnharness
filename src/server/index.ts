@@ -75,3 +75,6 @@ export * from "./custom-provider.ts";
 export { customProviderGet, customProviderMutation } from "./custom-provider-http.ts";
 // The Anthropic-compatible endpoint (registers its source from keys.ts).
 export { anthropicCompatibleGet, anthropicCompatibleMutation } from "./anthropic-compatible-http.ts";
+// Google Vertex AI (ADC) & multi-endpoint Azure OpenAI (sources registered from keys.ts).
+export { googleVertexGet, googleVertexMutation } from "./google-vertex-http.ts";
+export { azureEndpointsGet, azureEndpointsMutation } from "./azure-endpoints-http.ts";

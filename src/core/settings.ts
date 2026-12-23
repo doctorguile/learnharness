@@ -30,7 +30,7 @@
 
 import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { CacheRetention } from "@earendil-works/pi-ai";
-import { AUTH_PROVIDER_KEYS } from "./auth-keys.ts";
+import { AUTH_PROVIDER_KEYS, GOOGLE_VERTEX_PROVIDER, isAzureEndpointId } from "./auth-keys.ts";
 import { CLAUDE_CODE_PROVIDER } from "./contracts/claude-code.ts";
 import { ANTIGRAVITY_PROVIDER } from "./contracts/antigravity.ts";
 import type { ModelRole } from "../../config.ts";
@@ -172,7 +172,9 @@ const LEGACY_PROVIDER_KEY_MISSING_TAIL = "key is set — add one in Settings →
 const CLAUDE_CODE_UNAVAILABLE = "Claude Code is unavailable. Enable and set it up in Settings → Providers.";
 const ANTIGRAVITY_UNAVAILABLE = "Antigravity (ACP) is unavailable. Enable and set it up in Settings → Providers.";
 export function providerKeyMissing(provider: string, slots: ModelSlotName[]): ProviderKeyMissing {
-	const label = AUTH_PROVIDER_KEYS.find((p) => p.id === provider)?.label ?? provider;
+	const label = provider === GOOGLE_VERTEX_PROVIDER.id
+		? GOOGLE_VERTEX_PROVIDER.label
+		: AUTH_PROVIDER_KEYS.find((p) => p.id === provider)?.label ?? provider;
 	return {
 		error: provider === CLAUDE_CODE_PROVIDER
 			? CLAUDE_CODE_UNAVAILABLE
@@ -299,6 +301,33 @@ export interface AnthropicCompatibleSettings {
 	models?: string[];
 }
 
+/** Google Vertex AI (ADC) stored config (non-secret). */
+export interface GoogleVertexSettings {
+	/** GCP project ID (GOOGLE_CLOUD_PROJECT). */
+	project?: string;
+	/** Vertex AI region or "global" (GOOGLE_CLOUD_LOCATION). */
+	location?: string;
+	/** Optional path to ADC / service-account JSON (GOOGLE_APPLICATION_CREDENTIALS).
+	 *  Absent = default ~/.config/gcloud/application_default_credentials.json. */
+	credentialsPath?: string;
+	/** Optional extra model IDs not yet in pi-ai's built-in Vertex catalog (e.g. gemini-helium). */
+	extraModels?: string[];
+}
+
+/** One named Azure OpenAI / Foundry regional endpoint (non-secret config). */
+export interface AzureEndpointSettings {
+	/** Provider id: `azure-<slug>` (unique across endpoints). */
+	id: string;
+	/** Human display name (e.g. "Azure OpenAI East US 2"). */
+	name: string;
+	/** Normalized base URL (Azure hosts normalized to /openai/v1). */
+	baseUrl: string;
+	/** Resolved deployed model IDs snapshotted at connect. */
+	models: string[];
+	/** User-typed deployment IDs preserved across reconnects. */
+	manualModels?: string[];
+}
+
 export function parseModelIds(raw: unknown): string[] {
 	const items = typeof raw === "string" ? raw.split(/[\s,]+/) : Array.isArray(raw) ? raw : [];
 	const ids = items.filter((v): v is string => typeof v === "string").map((v) => v.trim()).filter(Boolean);
@@ -318,6 +347,24 @@ export function normalizeBaseUrl(raw: string): string {
 	}
 	if (url.protocol !== "http:" && url.protocol !== "https:") return "";
 	if (url.username || url.password || url.search || url.hash || value.includes("?") || value.includes("#")) return "";
+	return url.toString().replace(/\/+$/, "");
+}
+
+/** Normalize an Azure OpenAI / Foundry base URL: enforces http(s) with no
+ *  credentials/query/fragment, and normalizes Azure host root paths to
+ *  `/openai/v1` (matching pi-ai's azure-openai-config). */
+export function normalizeAzureEndpointUrl(raw: string): string {
+	const base = normalizeBaseUrl(raw);
+	if (!base) return "";
+	const url = new URL(base);
+	const isAzureHost =
+		url.hostname.endsWith(".openai.azure.com") ||
+		url.hostname.endsWith(".cognitiveservices.azure.com") ||
+		url.hostname.endsWith(".ai.azure.com");
+	const pathname = url.pathname.replace(/\/+$/, "");
+	if (isAzureHost && (pathname === "" || pathname === "/" || pathname === "/openai" || pathname === "/openai/v1/responses")) {
+		url.pathname = "/openai/v1";
+	}
 	return url.toString().replace(/\/+$/, "");
 }
 
@@ -592,6 +639,10 @@ export interface UserSettings {
 	customProvider?: CustomProviderSettings;
 	/** The Anthropic-compatible endpoint (non-secret config only). */
 	anthropicCompatible?: AnthropicCompatibleSettings;
+	/** Google Vertex AI (ADC) config (non-secret). */
+	googleVertex?: GoogleVertexSettings;
+	/** Named Azure OpenAI / Foundry regional endpoints (non-secret). */
+	azureEndpoints?: AzureEndpointSettings[];
 	appearance?: AppearanceSettings;
 	graph?: GraphSettings;
 	compaction?: CompactionSettings;
@@ -828,6 +879,44 @@ function sanitizeAnthropicCompatible(raw: Record<string, unknown>): AnthropicCom
 	return out;
 }
 
+/** The googleVertex section: project/location trimmed, extra model ids parsed. */
+function sanitizeGoogleVertex(raw: Record<string, unknown>): GoogleVertexSettings {
+	const out: GoogleVertexSettings = {};
+	if (typeof raw.project === "string" && raw.project.trim()) out.project = raw.project.trim();
+	if (typeof raw.location === "string" && raw.location.trim()) out.location = raw.location.trim();
+	if (typeof raw.credentialsPath === "string" && raw.credentialsPath.trim()) out.credentialsPath = raw.credentialsPath.trim();
+	const extraModels = parseModelIds(raw.extraModels);
+	if (extraModels.length) out.extraModels = extraModels;
+	return out;
+}
+
+/** The azureEndpoints list: keep only well-formed unique endpoints. */
+function sanitizeAzureEndpoints(raw: unknown): AzureEndpointSettings[] {
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	const out: AzureEndpointSettings[] = [];
+	for (const entry of raw) {
+		if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+		const rec = entry as Record<string, unknown>;
+		const id = typeof rec.id === "string" ? rec.id.trim() : "";
+		if (!isAzureEndpointId(id) || seen.has(id)) continue;
+		const name = typeof rec.name === "string" ? rec.name.trim() : "";
+		const baseUrl = typeof rec.baseUrl === "string" ? normalizeAzureEndpointUrl(rec.baseUrl) : "";
+		const models = parseModelIds(rec.models);
+		if (!name || !baseUrl || !models.length) continue;
+		seen.add(id);
+		const manualModels = parseModelIds(rec.manualModels);
+		out.push({
+			id,
+			name,
+			baseUrl,
+			models,
+			...(manualModels.length ? { manualModels } : {}),
+		});
+	}
+	return out;
+}
+
 function sanitizeBooleanMap(raw: unknown): Record<string, boolean> | undefined {
 	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
 	const out: Record<string, boolean> = {};
@@ -1039,6 +1128,13 @@ export function sanitizeUserSettings(raw: unknown): UserSettings | null {
 	}
 	if (r.anthropicCompatible !== null && typeof r.anthropicCompatible === "object" && !Array.isArray(r.anthropicCompatible)) {
 		out.anthropicCompatible = sanitizeAnthropicCompatible(r.anthropicCompatible as Record<string, unknown>);
+	}
+	if (r.googleVertex !== null && typeof r.googleVertex === "object" && !Array.isArray(r.googleVertex)) {
+		out.googleVertex = sanitizeGoogleVertex(r.googleVertex as Record<string, unknown>);
+	}
+	if (Array.isArray(r.azureEndpoints)) {
+		const endpoints = sanitizeAzureEndpoints(r.azureEndpoints);
+		if (endpoints.length) out.azureEndpoints = endpoints;
 	}
 	if (r.graph !== null && typeof r.graph === "object" && !Array.isArray(r.graph)) {
 		out.graph = sanitizeGraph(r.graph as Record<string, unknown>);

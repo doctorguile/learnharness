@@ -27,9 +27,13 @@ import { useEffect, useRef, useState } from "react";
 import {
 	ANTHROPIC_COMPATIBLE,
 	AUTH_KEYS,
+	AZURE_ENDPOINT_UI,
 	CUSTOM_MODEL_DEFAULT_CONTEXT_WINDOW,
 	CUSTOM_MODEL_DEFAULT_MAX_TOKENS,
 	CUSTOM_PROVIDER,
+	GOOGLE_VERTEX_PROVIDER,
+	isAzureEndpointEnvVar,
+	normalizeAzureEndpointUrl,
 	normalizeBaseUrl,
 	type AuthKeyStatus,
 	type AuthProviderInfo,
@@ -102,6 +106,66 @@ export const ANTHROPIC_COMPATIBLE_INFO: ProviderKeyInfo = {
 	label: ANTHROPIC_COMPATIBLE.label,
 };
 
+/** Google Vertex AI (ADC) status (GET /api/google-vertex). */
+interface GoogleVertexStatus {
+	configured: boolean;
+	project: string;
+	location: string;
+	credentialsPath: string;
+	extraModels: string[];
+	models: string[];
+	adcPresent: boolean;
+	defaultAdcPath: string;
+}
+
+async function readGoogleVertexStatus(): Promise<GoogleVertexStatus> {
+	const response = await fetch("/api/google-vertex");
+	if (!response.ok) throw new Error("Unable to load Google Vertex AI configuration.");
+	const s = await response.json() as Partial<GoogleVertexStatus>;
+	return {
+		configured: Boolean(s.configured),
+		project: s.project ?? "",
+		location: s.location ?? "",
+		credentialsPath: s.credentialsPath ?? "",
+		extraModels: s.extraModels ?? [],
+		models: s.models ?? [],
+		adcPresent: Boolean(s.adcPresent),
+		defaultAdcPath: s.defaultAdcPath ?? "~/.config/gcloud/application_default_credentials.json",
+	};
+}
+
+export const GOOGLE_VERTEX_INFO: ProviderKeyInfo = {
+	id: GOOGLE_VERTEX_PROVIDER.id,
+	envVar: "",
+	label: `${GOOGLE_VERTEX_PROVIDER.label} (ADC)`,
+};
+
+/** One named Azure OpenAI / Foundry endpoint status (GET /api/azure-endpoints). */
+interface AzureEndpointStatus {
+	id: string;
+	name: string;
+	baseUrl: string;
+	models: string[];
+	manualModels: string[];
+	envVar: string;
+	keyPresent: boolean;
+	keySource: "env" | "file" | "none";
+}
+
+async function readAzureEndpointsStatus(): Promise<AzureEndpointStatus[]> {
+	const response = await fetch("/api/azure-endpoints");
+	if (!response.ok) throw new Error("Unable to load Azure OpenAI endpoints.");
+	const body = await response.json() as { endpoints?: AzureEndpointStatus[] };
+	return Array.isArray(body.endpoints) ? body.endpoints : [];
+}
+
+/** Always offered in Add-provider so multiple regional Azure endpoints can be added. */
+export const AZURE_ENDPOINT_INFO: ProviderKeyInfo = {
+	id: AZURE_ENDPOINT_UI.id,
+	envVar: "",
+	label: AZURE_ENDPOINT_UI.label,
+};
+
 /** The curated tools group, pinned by id (the catalog owns the copy;
  *  these ids are the contract). Derived from the catalog (search wave,
  *  2026-09-20: the Google CSE pair retired, Tavily + Brave joined) — the
@@ -154,6 +218,8 @@ export function classifyKeys(
 		if (s.id === CUSTOM_PROVIDER.envVar) continue;
 		// Same for the Anthropic-compatible endpoint's key (its own row).
 		if (s.id === ANTHROPIC_COMPATIBLE.envVar) continue;
+		// Same for named Azure OpenAI endpoint keys (their own rows).
+		if (isAzureEndpointEnvVar(s.id)) continue;
 		if (providerEnv.has(s.id) || (!s.info && providers === undefined)) providerRows.push(s);
 		else if (!s.info) unknownRows.push(s);
 		// (pre-interlude catalogs: a curated-but-unclassified status still
@@ -453,15 +519,23 @@ export function KeysSection({
 	/** The Anthropic-compatible endpoint's status + whether its editor is open. */
 	const [anthropic, setAnthropic] = useState<AnthropicCompatibleStatus | null>(null);
 	const [editingAnthropic, setEditingAnthropic] = useState(false);
+	/** Google Vertex AI (ADC) status + whether its editor is open. */
+	const [vertex, setVertex] = useState<GoogleVertexStatus | null>(null);
+	const [editingVertex, setEditingVertex] = useState(false);
+	/** Named Azure OpenAI endpoints + which one (or "new") is open in the editor. */
+	const [azureEndpoints, setAzureEndpoints] = useState<AzureEndpointStatus[]>([]);
+	const [editingAzure, setEditingAzure] = useState<AzureEndpointStatus | "new" | null>(null);
 	const editorScopeRef = useRef<HTMLDivElement>(null);
 	useInteractionLayer({
 		kind: "view", rootRef: editorScopeRef,
-		enabled: (openRow !== null && !hiddenEditor) || adding !== null || addingCustom || editingAnthropic,
+		enabled: (openRow !== null && !hiddenEditor) || adding !== null || addingCustom || editingAnthropic || editingVertex || editingAzure !== null,
 		onClose: () => {
 			setOpenRow(null);
 			setAdding(null);
 			setAddingCustom(false);
 			setEditingAnthropic(false);
+			setEditingVertex(false);
+			setEditingAzure(null);
 			return "closed";
 		},
 	});
@@ -500,6 +574,16 @@ export function KeysSection({
 			setAnthropic(await readAnthropicCompatibleStatus());
 		} catch {
 			/* endpoint status unavailable — leave it unset */
+		}
+		try {
+			setVertex(await readGoogleVertexStatus());
+		} catch {
+			/* vertex status unavailable — leave it unset */
+		}
+		try {
+			setAzureEndpoints(await readAzureEndpointsStatus());
+		} catch {
+			/* azure endpoints unavailable — leave unset */
 		}
 	};
 
@@ -652,24 +736,100 @@ export function KeysSection({
 						onCancel={() => setEditingAnthropic(false)}
 					/>
 				)}
+				{vertex?.configured && (
+					<GoogleVertexRow
+						status={vertex}
+						expanded={editingVertex}
+						onToggle={() => setEditingVertex((v) => !v)}
+					/>
+				)}
+				{editingVertex && (
+					<GoogleVertexEditor
+						status={vertex ?? { configured: false, project: "", location: "", credentialsPath: "", extraModels: [], models: [], adcPresent: false, defaultAdcPath: "~/.config/gcloud/application_default_credentials.json" }}
+						onSaved={async () => {
+							setEditingVertex(false);
+							await reload();
+							notifySettingsSaved("keys");
+						}}
+						onCancel={() => setEditingVertex(false)}
+					/>
+				)}
+				{azureEndpoints.map((ep) => {
+					const expanded = editingAzure !== null && editingAzure !== "new" && editingAzure.id === ep.id;
+					return (
+						<div key={ep.id}>
+							<AzureEndpointRow
+								status={ep}
+								expanded={expanded}
+								onToggle={() => setEditingAzure(expanded ? null : ep)}
+							/>
+							{expanded && (
+								<AzureEndpointEditor
+									status={ep}
+									onSaved={async () => {
+										setEditingAzure(null);
+										await reload();
+										notifySettingsSaved("keys");
+									}}
+									onCancel={() => setEditingAzure(null)}
+								/>
+							)}
+						</div>
+					);
+				})}
+				{editingAzure === "new" && (
+					<AzureEndpointEditor
+						status={null}
+						onSaved={async () => {
+							setEditingAzure(null);
+							await reload();
+							notifySettingsSaved("keys");
+						}}
+						onCancel={() => setEditingAzure(null)}
+					/>
+				)}
 				{providers !== undefined && (
 					<AddProviderRow
-						addable={[...addable, ...(custom?.baseUrl ? [] : [CUSTOM_PROVIDER_INFO]), ...(anthropic?.baseUrl ? [] : [ANTHROPIC_COMPATIBLE_INFO])]}
+						addable={[
+							...addable,
+							...(custom?.baseUrl ? [] : [CUSTOM_PROVIDER_INFO]),
+							...(anthropic?.baseUrl ? [] : [ANTHROPIC_COMPATIBLE_INFO]),
+							...(vertex?.configured ? [] : [GOOGLE_VERTEX_INFO]),
+							AZURE_ENDPOINT_INFO,
+						]}
 						onPick={(p) => {
 							setOpenRow(row => isDictationEditor(row) ? null : row);
 							setAddError(null);
 							if (p.id === CUSTOM_PROVIDER.id) {
 								setAdding(null);
 								setEditingAnthropic(false);
+								setEditingVertex(false);
+								setEditingAzure(null);
 								setCustomEditorMounted(true);
 								setAddingCustom(true);
 							} else if (p.id === ANTHROPIC_COMPATIBLE.id) {
 								setAdding(null);
 								setAddingCustom(false);
+								setEditingVertex(false);
+								setEditingAzure(null);
 								setEditingAnthropic(true);
+							} else if (p.id === GOOGLE_VERTEX_PROVIDER.id) {
+								setAdding(null);
+								setAddingCustom(false);
+								setEditingAnthropic(false);
+								setEditingAzure(null);
+								setEditingVertex(true);
+							} else if (p.id === AZURE_ENDPOINT_UI.id) {
+								setAdding(null);
+								setAddingCustom(false);
+								setEditingAnthropic(false);
+								setEditingVertex(false);
+								setEditingAzure("new");
 							} else {
 								setAddingCustom(false);
 								setEditingAnthropic(false);
+								setEditingVertex(false);
+								setEditingAzure(null);
 								setAddingEditors(editors => editors.some(provider => provider.id === p.id) ? editors : [...editors, p]);
 								setAdding(p);
 							}
@@ -936,6 +1096,296 @@ function AnthropicCompatibleEditor({ status, onSaved, onCancel }: { status: Anth
 				Native Anthropic Messages API. Connect lists /v1/models, keeps the built-in Anthropic models it finds, and sends one 1-token test request. Costs are Anthropic list-price estimates.
 			</p>
 			{error && <p role="alert" data-testid="anthropic-compatible-error" className="text-xs text-red-500">{error}</p>}
+		</div>
+	);
+}
+
+/** Google Vertex AI (ADC) status row (shown once connected). */
+function GoogleVertexRow({ status, expanded, onToggle }: { status: GoogleVertexStatus; expanded: boolean; onToggle: () => void }) {
+	const count = status.models.length;
+	const adc = status.adcPresent ? "ADC" : "ADC missing";
+	return (
+		<div data-testid="google-vertex-row">
+			<button
+				type="button"
+				data-testid="google-vertex-row-btn"
+				aria-expanded={expanded}
+				onClick={onToggle}
+				className="flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left cursor-pointer transition-colors hover:bg-accent/50"
+			>
+				<span className="font-ui text-xs text-foreground">{GOOGLE_VERTEX_PROVIDER.label}</span>
+				<span data-testid="google-vertex-status" className="max-w-[60%] truncate font-mono text-[11px] text-muted-foreground">
+					{`${status.project} / ${status.location} · ${count} model${count === 1 ? "" : "s"} · ${adc}`}
+				</span>
+			</button>
+		</div>
+	);
+}
+
+/** Google Vertex AI (ADC) connect/disconnect editor. */
+function GoogleVertexEditor({ status, onSaved, onCancel }: { status: GoogleVertexStatus; onSaved: () => Promise<void>; onCancel: () => void }) {
+	const [project, setProject] = useState(status.project);
+	const [location, setLocation] = useState(status.location || "global");
+	const [credentialsPath, setCredentialsPath] = useState(status.credentialsPath);
+	const [extraModels, setExtraModels] = useState(status.extraModels.join(", "));
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const canConnect = Boolean(project.trim()) && Boolean(location.trim());
+
+	async function send(method: "POST" | "DELETE", body: object) {
+		if (busy) return;
+		setBusy(true);
+		setError(null);
+		const res = await fetch("/api/google-vertex", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+		if (!res || !res.ok) {
+			const b = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+			setError(res ? (b?.error ?? `Request failed (${res.status})`) : "Request failed. Check your connection.");
+			setBusy(false);
+			return;
+		}
+		await onSaved();
+		setBusy(false);
+	}
+
+	const payload = () => ({
+		project,
+		location,
+		...(credentialsPath.trim() ? { credentialsPath: credentialsPath.trim() } : {}),
+		...(extraModels.trim() ? { extraModels } : {}),
+	});
+
+	return (
+		<div data-testid="google-vertex-editor" className="flex flex-col gap-2 rounded-sm px-1 py-1.5">
+			<div className="flex items-center gap-2">
+				<span className="shrink-0 font-ui text-xs text-foreground">{GOOGLE_VERTEX_PROVIDER.label}</span>
+				<input
+					type="text"
+					value={project}
+					onChange={(e) => setProject(e.target.value)}
+					placeholder="GCP project ID"
+					aria-label="Google Vertex AI project ID"
+					data-testid="google-vertex-project-input"
+					disabled={busy}
+					autoFocus
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+				<input
+					type="text"
+					value={location}
+					onChange={(e) => setLocation(e.target.value)}
+					placeholder="global or us-central1"
+					aria-label="Google Vertex AI location"
+					data-testid="google-vertex-location-input"
+					disabled={busy}
+					className="h-7 w-36 shrink-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+			</div>
+			<input
+				type="text"
+				value={credentialsPath}
+				onChange={(e) => setCredentialsPath(e.target.value)}
+				placeholder={`Optional credentials JSON path (default: ${status.defaultAdcPath})`}
+				aria-label="Google Vertex AI credentials path"
+				data-testid="google-vertex-credentials-input"
+				disabled={busy}
+				className="h-7 w-full rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+			/>
+			<div className="flex items-center gap-2">
+				<input
+					type="text"
+					value={extraModels}
+					onChange={(e) => setExtraModels(e.target.value)}
+					onKeyDown={(e) => { if (e.key === "Enter" && canConnect) void send("POST", payload()); }}
+					placeholder="Optional extra model IDs, e.g. gemini-helium"
+					aria-label="Google Vertex AI extra model IDs"
+					data-testid="google-vertex-models-input"
+					disabled={busy}
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+				<button
+					type="button"
+					onClick={() => void send("POST", payload())}
+					disabled={busy || !canConnect}
+					data-testid="google-vertex-save"
+					className="shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+				>
+					{busy ? "Connecting…" : "Connect"}
+				</button>
+				<button
+					type="button"
+					onClick={onCancel}
+					disabled={busy}
+					data-testid="google-vertex-cancel"
+					className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+				>
+					Cancel
+				</button>
+				{status.configured && (
+					<button
+						type="button"
+						onClick={() => void send("DELETE", {})}
+						disabled={busy}
+						data-testid="google-vertex-delete"
+						className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-red-500 hover:underline"
+					>
+						Disconnect
+					</button>
+				)}
+			</div>
+			<p className="text-[11px] text-muted-foreground" data-testid="google-vertex-help">
+				Uses gcloud Application Default Credentials (or a service-account JSON file). Exposes pi-ai&apos;s built-in Vertex Gemini catalog plus any extra model IDs you list, verified with one short Vertex call before saving.
+			</p>
+			{error && <p role="alert" data-testid="google-vertex-error" className="text-xs text-red-500">{error}</p>}
+		</div>
+	);
+}
+
+/** One named Azure OpenAI / Foundry regional endpoint status row. */
+function AzureEndpointRow({ status, expanded, onToggle }: { status: AzureEndpointStatus; expanded: boolean; onToggle: () => void }) {
+	const count = status.models.length;
+	const key = status.keyPresent ? `${status.envVar}${status.keySource === "env" ? " · env" : ""}` : `${status.envVar} missing`;
+	return (
+		<div data-testid={`azure-endpoint-row-${status.id}`}>
+			<button
+				type="button"
+				data-testid={`azure-endpoint-row-btn-${status.id}`}
+				aria-expanded={expanded}
+				onClick={onToggle}
+				className="flex w-full items-center justify-between gap-3 rounded-sm px-1 py-1.5 text-left cursor-pointer transition-colors hover:bg-accent/50"
+			>
+				<span className="font-ui text-xs text-foreground">{status.name}</span>
+				<span data-testid={`azure-endpoint-status-${status.id}`} className="max-w-[60%] truncate font-mono text-[11px] text-muted-foreground">
+					{`${status.baseUrl} · ${count} model${count === 1 ? "" : "s"} · ${key}`}
+				</span>
+			</button>
+		</div>
+	);
+}
+
+/** Add/edit/disconnect one named Azure OpenAI / Foundry endpoint. */
+function AzureEndpointEditor({ status, onSaved, onCancel }: { status: AzureEndpointStatus | null; onSaved: () => Promise<void>; onCancel: () => void }) {
+	const [name, setName] = useState(status?.name ?? "");
+	const [baseUrl, setBaseUrl] = useState(status?.baseUrl ?? "");
+	const [key, setKey] = useState("");
+	const [manualModels, setManualModels] = useState((status?.manualModels ?? []).join(", "));
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const envOwned = status?.keySource === "env";
+	const canConnect =
+		Boolean(name.trim()) &&
+		Boolean(normalizeAzureEndpointUrl(baseUrl)) &&
+		(Boolean(status?.keyPresent) || Boolean(key.trim()));
+
+	async function send(method: "POST" | "DELETE", body: object) {
+		if (busy) return;
+		setBusy(true);
+		setError(null);
+		const res = await fetch("/api/azure-endpoints", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+		if (!res || !res.ok) {
+			const b = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+			setError(res ? (b?.error ?? `Request failed (${res.status})`) : "Request failed. Check your connection.");
+			setBusy(false);
+			return;
+		}
+		await onSaved();
+		setBusy(false);
+	}
+
+	const payload = () => ({
+		...(status ? { id: status.id } : {}),
+		name,
+		baseUrl,
+		...(key.trim() ? { key: key.trim() } : {}),
+		...(manualModels.trim() ? { manualModels } : {}),
+	});
+
+	return (
+		<div data-testid="azure-endpoint-editor" className="flex flex-col gap-2 rounded-sm px-1 py-1.5">
+			<div className="flex items-center gap-2">
+				<input
+					type="text"
+					value={name}
+					onChange={(e) => setName(e.target.value)}
+					placeholder="Name, e.g. Azure OpenAI East US 2"
+					aria-label="Azure OpenAI endpoint name"
+					data-testid="azure-endpoint-name-input"
+					disabled={busy}
+					autoFocus
+					className="h-7 w-52 shrink-0 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+				<input
+					type="text"
+					value={baseUrl}
+					onChange={(e) => setBaseUrl(e.target.value)}
+					placeholder="https://<resource>.openai.azure.com/openai/v1"
+					aria-label="Azure OpenAI endpoint base URL"
+					data-testid="azure-endpoint-baseurl-input"
+					disabled={busy}
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+			</div>
+			<input
+				type="text"
+				value={manualModels}
+				onChange={(e) => setManualModels(e.target.value)}
+				placeholder="Optional deployment / model IDs, e.g. gpt-5.4, gpt-6.1-sol"
+				aria-label="Azure OpenAI deployment IDs"
+				data-testid="azure-endpoint-models-input"
+				disabled={busy}
+				className="h-7 w-full rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+			/>
+			<div className="flex items-center gap-2">
+				<input
+					type="password"
+					value={key}
+					onChange={(e) => setKey(e.target.value)}
+					onKeyDown={(e) => { if (e.key === "Enter" && canConnect) void send("POST", payload()); }}
+					placeholder={
+						envOwned
+							? `${status?.envVar} from the environment`
+							: status?.keyPresent
+								? `Leave blank to keep saved ${status.envVar}`
+								: "Azure OpenAI API key"
+					}
+					aria-label="Azure OpenAI endpoint API key"
+					data-testid="azure-endpoint-key-input"
+					disabled={busy || envOwned}
+					className="h-7 min-w-0 flex-1 rounded-sm border border-border bg-background px-1.5 font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/60 focus:border-muted-foreground/50"
+				/>
+				<button
+					type="button"
+					onClick={() => void send("POST", payload())}
+					disabled={busy || !canConnect}
+					data-testid="azure-endpoint-save"
+					className="shrink-0 text-xs text-foreground underline-offset-2 hover:underline disabled:text-muted-foreground/40 disabled:no-underline"
+				>
+					{busy ? "Connecting…" : "Connect"}
+				</button>
+				<button
+					type="button"
+					onClick={onCancel}
+					disabled={busy}
+					data-testid="azure-endpoint-cancel"
+					className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline"
+				>
+					Cancel
+				</button>
+				{status && (
+					<button
+						type="button"
+						onClick={() => void send("DELETE", { id: status.id })}
+						disabled={busy}
+						data-testid="azure-endpoint-delete"
+						className="shrink-0 text-xs text-muted-foreground/70 underline-offset-2 hover:text-red-500 hover:underline"
+					>
+						Disconnect
+					</button>
+				)}
+			</div>
+			<p className="text-[11px] text-muted-foreground" data-testid="azure-endpoint-help">
+				Azure OpenAI Responses API (/openai/v1). Connect tries GET /models, merges any manual deployment IDs, and sends one short test request before saving. Add multiple regional endpoints as separate entries.
+			</p>
+			{error && <p role="alert" data-testid="azure-endpoint-error" className="text-xs text-red-500">{error}</p>}
 		</div>
 	);
 }
